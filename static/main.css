@@ -1,20 +1,29 @@
 input[type="search"]::-webkit-search-decoration,
 input[type="search"]::-webkit-search-cancel-button,
 input[type="search"]::-webkit-search-results-button,
-input[type="search"]::-webkit-search-results-decoration { display: none; }
+input[type="search"]::-webkit-search-results-decoration {
+    display: none;
+}
 
 body {
     background-color: #191414;
-    color: #1DB954;
+    color: white;
     font-family: "Liberation Sans", sans-serif;
     display: flex;
     justify-content: center;
     align-items: center;
     flex-direction: column;
+    margin: 0;
 }
 
 body > * {
     flex-shrink: 0;
+}
+
+h1 {
+    font-size: 4rem;
+    margin: 0 0 40px;
+    text-shadow: 0 2px 10px rgba(31, 25, 25, 0.5);
 }
 
 .current_container, .search_container {
@@ -22,7 +31,6 @@ body > * {
 }
 
 .current_container {
-    position: fixed;
     top: 0;
     display: flex;
     justify-content: center;
@@ -40,8 +48,7 @@ body > * {
 .current_container img {
     max-height: 350px;
     max-width: 250px;
-    box-shadow: 0 0 15px 5px rgba(31,25,25,0.5)
-;
+    box-shadow: 0 0 15px 5px rgba(31, 25, 25, 0.5);
 }
 
 .current_text_container {
@@ -62,12 +69,29 @@ body > * {
 }
 
 .current_text_container p {
+    cursor: default;
     margin: 20px 0;
-    text-shadow: 0 2px 10px rgba(31,25,25,0.5);
+    text-shadow: 0 2px 10px rgba(31, 25, 25, 0.5);
 }
 
 .current_text_container p:last-child {
     font-size: .8em;
+}
+
+.current_container a {
+    text-decoration: none;
+    background-color: lightgray;
+    border-radius: 5px;
+    color: #1DB954;
+    padding: 10px;
+    margin-left: 10px;
+    font-size: 1.4rem;
+    box-shadow: 0 0 5px 1px rgba(31, 25, 25, 0.3);
+    transition: box-shadow ease-in-out .1s;
+}
+
+.current_container a:hover {
+    box-shadow: 0 0 10px 5px rgba(31, 25, 25, 0.3)
 }
 
 .search_container {
@@ -127,6 +151,7 @@ body > * {
     cursor: pointer;
     color: lightgray;
     font-size: 1.5rem;
+    text-shadow: 0 2px 10px rgba(31, 25, 25, 0.5);
 }
 
 .result > * {
@@ -141,7 +166,7 @@ body > * {
 .result img {
     max-height: 200px;
     max-width: 140px;
-    box-shadow: 0 0 15px 5px rgba(31,25,25,0.5)
+    box-shadow: 0 0 15px 5px rgba(31, 25, 25, 0.5)
 }
 
 .result_text_container {
@@ -171,4 +196,90 @@ body > * {
 .alt_result:hover {
     cursor: default;
     background-color: #1F1919;
+}
+
+.footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    font-size: .8rem;
+}
+
+.footer > * {
+    flex-shrink: 0;
+}
+
+.footer a, .footer button {
+    margin: 20px;
+    cursor: pointer;
+    color: lightgray;
+    text-decoration: none;
+    border: none;
+    background: transparent;
+}
+
+.footer a:hover, .footer button:hover {
+    text-decoration: underline;
+}
+
+.footer p {
+    color: lightgray;
+    margin: 20px;
+}
+
+.login_container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 200px;
+}
+
+.login_container > * {
+    flex-shrink: 0;
+}
+
+.login_form {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background-color: #1DB954;
+    width: 600px;
+    padding: 50px;
+    border-radius: 40px;
+    font-size: 1rem;
+}
+
+.login_form > * {
+    flex-shrink: 0;
+}
+
+.login_form input {
+    margin: 10px;
+    padding: 10px 20px;
+    font-size: 1rem;
+    border: 1px solid black;
+    border-radius: 5px;
+}
+
+.login_form label {
+    margin: 20px;
+    font-size: 1.2rem;
+    color: white;
+}
+
+.login_form button {
+    margin: 5px;
+    padding: 10px 50px;
+    font-size: 1rem;
+    border: 1px solid black;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.login_form button:hover {
+    background-color: lightgray;
 }
