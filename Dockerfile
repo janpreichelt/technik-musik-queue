@@ -1,6 +1,8 @@
-FROM python:3-alpine
+FROM python:3.11-alpine
 
-RUN apk add mariadb-connector-c-dev
+# Install gcc and other necessary build tools
+RUN apk add --no-cache gcc musl-dev mariadb-connector-c-dev
+
 EXPOSE 5000
 RUN mkdir /app
 WORKDIR /app
@@ -10,4 +12,4 @@ RUN pip install -r requirements.txt
 
 COPY . /app
 
-CMD python app.py
+CMD python -m flask run --host=0.0.0.0
