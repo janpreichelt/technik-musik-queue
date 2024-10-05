@@ -49,6 +49,8 @@ def party_view(party_key):
                                search=request.args['search'])
     elif 'id' in request.form.keys():
         spotify.add_to_queue(request.form['id'])
+        return redirect(url_for('party_view', party_key=party_key) + '?added')
+    elif 'added' in request.args.keys():
         return render_template('party.html',
                                title="Musikwünsche",
                                party=party,
@@ -63,7 +65,8 @@ def party_view(party_key):
 @login_required
 def user_view():
     auth_manager = get_auth_manager(current_user)
-    if not auth_manager.validate_token(auth_manager.get_cached_token()):
+
+    if auth_manager.cache_handler.get_cached_token() is None:
         auth_uri = get_auth_manager(current_user).get_authorize_url()
         return render_template('user.html', title='Benutzer', auth_uri=auth_uri)
 
@@ -98,7 +101,6 @@ def login():
 
         login_user(user, form.remember_me.data)
         next_uri = request.args.get('next')
-        print(next_uri)
         return redirect(next_uri or url_for('index'))
 
     if current_user.is_authenticated:
@@ -113,20 +115,19 @@ def logout():
     return redirect(url_for('index'))
 
 
+# ToDo: Run at startup, first check whether the database exists, if not create it
 @app.route('/init')
 def init_db():
+    if db.inspect(db.engine).has_table('user'):
+        return "Database already initialized"
+
     db.create_all()
 
-    user = User(username='admin')
-    user.set_password('admin')
+    username = app.config.get('ADMIN_USER')
+    user = User(username=username)
+    password = app.config.get('ADMIN_PASSWORD')
+    user.set_password(password)
     db.session.add(user)
-
-    token = OAuthToken(
-        access_token="***REMOVED-SPOTIFY-ACCESS-TOKEN***",
-        token_type="Bearer", expires_in=3600, expires_at=1651697814,
-        refresh_token="***REMOVED-SPOTIFY-REFRESH-TOKEN***")
-    user.oauth_token = token
-    db.session.add(token)
 
     party_config = PartyConfig(allow_voting=False, allow_moving=False, enqueue_cooldown=60)
     db.session.add(party_config)
@@ -135,7 +136,7 @@ def init_db():
     db.session.add(party)
 
     db.session.commit()
-    return ""
+    return "Database initialized\n Username: {}\n Password: {}".format(username, password)
 
 
 def get_auth_manager(owner):

@@ -2,7 +2,7 @@
 
 {% block content %}
 
-    <header class="current_container" style="position: fixed">
+    <header class="current_container">
         <img src="{{ current_track['coverart'] }}" alt="Cover">
         <div class="current_text_container">
             <p>{{ current_track['name'] }}</p>
@@ -11,7 +11,7 @@
     </header>
     {% if not added %}
         <div class="search_container">
-            <form method="get" action="{{ url_for('index') }}">
+            <form method="get" action="{{ url_for('party_view', party_key=party['party_key']) }}">
                 <label>
                     <input placeholder="Suche..." class="search_box" name="search" type="search" value="{{ search }}"
                            onfocus="this.select()" autocomplete="off" required>
@@ -26,7 +26,7 @@
         <div class="result_container">
             {% if results|length %}
                 {% for track in results %}
-                    <form method="post" action="{{ url_for('party_view') }}">
+                    <form method="post" action="{{ url_for('party_view', party_key=party['party_key']) }}">
                         <button class="result" type="submit">
                             <img src="{{ track['coverart'] }}" alt="{{ track['name'] }}">
                             <span class="result_text_container">
@@ -44,7 +44,7 @@
             {% endif %}
         </div>
     {% elif added %}
-        <div class="result alt_result" style="margin-top: 400px">
+        <div class="result alt_result">
             Song zur Warteschlange hinzugefügt
         </div>
     {% else %}

@@ -16,7 +16,7 @@ class DbCacheHandler(CacheHandler):
             return None
 
         return {"access_token": token.access_token, "token_type": token.token_type, "expires_in": token.expires_in,
-                "scope": ' '.join(app.config.get('SPOTIPY_PERMISSION_SCOPE')), "expires_at": token.expires_at,
+                "scope": app.config.get('SPOTIPY_PERMISSION_SCOPE'), "expires_at": token.expires_at,
                 "refresh_token": token.refresh_token}
 
     def save_token_to_cache(self, token_info):

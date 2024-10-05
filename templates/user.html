@@ -23,7 +23,13 @@
 
     {% if parties %}
         <div class="result_container">
+        <h1>Eigene Partys</h1>
             {% for party in parties %}
+                <a href="/party/{{ party['party_key'] }}">
+                    <div class="result">
+                        <p>{{ party['party_key'] }}</p>
+                    </div>
+                </a>
             {% endfor %}
         </div>
     {% endif %}

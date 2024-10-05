@@ -1,0 +1,35 @@
+services:
+  server:
+    image: technik-song-queue
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      - ADMIN_USER=${ADMIN_USER}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - DATABASE_USER=spotipy
+      - DATABASE_PASSWORD=spotipy
+      - DATABASE_SERVER=mariadb
+      - DATABASE_PORT=3306
+      - DATABASE_PATH=spotipy
+      - SPOTIPY_CLIENT_ID=${SPOTIPY_CLIENT_ID}
+      - SPOTIPY_CLIENT_SECRET=${SPOTIPY_CLIENT_SECRET}
+      - SPOTIPY_REDIRECT_URI=${SPOTIPY_REDIRECT_URI}
+      - SPOTIPY_PERMISSION_SCOPE=${SPOTIPY_PERMISSION_SCOPE}
+    depends_on:
+      - mariadb
+    restart: always
+    env_file:
+      - .env
+  mariadb:
+    image: mariadb:10.5
+    ports:
+      - "3307:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=spotipy
+      - MYSQL_DATABASE=spotipy
+      - MYSQL_USER=spotipy
+      - MYSQL_PASSWORD=spotipy
+    restart: always

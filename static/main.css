@@ -10,7 +10,7 @@ body {
     color: white;
     font-family: "Liberation Sans", sans-serif;
     display: flex;
-    justify-content: center;
+    justify-content: flex-start;
     align-items: center;
     flex-direction: column;
     margin: 0;
@@ -31,6 +31,7 @@ h1 {
 }
 
 .current_container {
+    position: sticky;
     top: 0;
     display: flex;
     justify-content: center;
@@ -101,7 +102,6 @@ h1 {
     width: 700px;
     background-color: #1F1919;
     border-radius: 5px;
-    margin-top: 400px;
     position: relative;
     z-index: 1;
 }
@@ -136,6 +136,9 @@ h1 {
     align-items: center;
     width: 700px;
     padding: 10px 20px;
+    overflow: auto;
+    overflow-x: hidden;
+    max-height: max-content;
 }
 
 .result {

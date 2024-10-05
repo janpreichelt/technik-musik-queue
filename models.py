@@ -68,11 +68,11 @@ class OAuthToken(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'))
 
-    access_token = db.Column(db.String(200))
+    access_token = db.Column(db.String(250))
     token_type = db.Column(db.String(32))
     expires_in = db.Column(db.Integer)
     expires_at = db.Column(db.Integer)
-    refresh_token = db.Column(db.String(200))
+    refresh_token = db.Column(db.String(250))
 
     def __init__(self, access_token, token_type, expires_in, expires_at, refresh_token):
         self.access_token = access_token
