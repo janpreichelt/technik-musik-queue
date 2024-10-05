@@ -25,11 +25,13 @@ services:
       - .env
   mariadb:
     image: mariadb:10.5
-    ports:
-      - "3307:3306"
+#    ports:
+#      - "3307:3306" # removed because not needed when not accessing db from host
     environment:
       - MYSQL_ROOT_PASSWORD=spotipy
       - MYSQL_DATABASE=spotipy
       - MYSQL_USER=spotipy
       - MYSQL_PASSWORD=spotipy
+    volumes:
+        - ./db-data:/var/lib/mysql
     restart: always
