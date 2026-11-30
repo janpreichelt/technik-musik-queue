@@ -23,7 +23,7 @@ body.theme-dark {
     --text: #ededef;
     --muted: #8a8a8f;
     --danger: #ff5f5f;
-    --radius: 14px;
+    --radius: 16px;
     --shadow: none;
     --line: #232326;
     --live: #4cd38a;
@@ -67,8 +67,12 @@ body.theme-dark {
     box-shadow: 0 0 10px var(--live);
     vertical-align: middle;
 }
-.theme-dark .now_cover,
-.theme-dark .cover { border-radius: 10px; }
+/* nested corners: card 16 (gap 16) -> rows 8 (gap 8) -> covers 4; now playing 16 (gap 16) -> cover 6 */
+.theme-dark .item_main,
+.theme-dark .item_link,
+.theme-dark .item { border-radius: 8px; }
+.theme-dark .cover { border-radius: 4px; }
+.theme-dark .now_cover { border-radius: 6px; }
 .theme-dark .now_cover { box-shadow: 0 10px 30px rgba(245, 200, 76, 0.18); }
 
 /* buttons */
@@ -133,7 +137,9 @@ body.theme-dark {
 .theme-dark .screen_lists h2 { font-family: var(--mono); font-weight: 400; color: #6e6e73; }
 .theme-dark .screen_list em { color: var(--wish); }
 .theme-dark .screen_list .screen_votes { color: var(--live); }
-.theme-dark .screen_thumb { border-radius: 8px; }
+.theme-dark .screen_thumb { border-radius: 6px; }
+.theme-dark .screen_cover,
+.theme-dark .screen_qr { border-radius: 6px; } /* box 16, gap ~3vh */
 .theme-dark .screen_now .label { font-size: 2.2vh; }
 .theme-dark .screen_now .label::before {
     content: "";

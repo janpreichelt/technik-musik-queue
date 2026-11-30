@@ -139,7 +139,7 @@ h2 {
     align-items: center;
     gap: 12px;
     padding: 8px;
-    border-radius: 6px;
+    border-radius: 4px; /* card radius 8, gap 16: inner corners stay small (concentric rule) */
     min-width: 0;
 }
 
@@ -162,7 +162,7 @@ h2 {
     width: 100%;
     padding: 8px;
     border: none;
-    border-radius: 6px;
+    border-radius: 4px; /* inside a card (radius 8, gap 16) */
     background: transparent;
     color: inherit;
     font: inherit;
@@ -504,7 +504,7 @@ body.screen .page {
     width: 28vh;
     height: 28vh;
     object-fit: cover;
-    border-radius: 6px;
+    border-radius: 4px; /* box radius 8, gap ~3vh */
     box-shadow: var(--shadow);
 }
 
@@ -543,7 +543,7 @@ body.screen .page {
 .screen_qr {
     width: 32vh;
     height: 32vh;
-    border-radius: 6px;
+    border-radius: 4px;
 }
 
 .screen_lists {
@@ -737,3 +737,7 @@ select {
     clip: rect(0 0 0 0);
     white-space: nowrap;
 }
+
+/* Nested corners follow one rule: inner radius = outer radius - gap.
+   Where the gap is larger than the outer radius, the inner radius stays small (and never
+   exceeds the outer one). Keep this in mind when changing paddings or radii. */
