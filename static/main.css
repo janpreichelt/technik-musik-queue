@@ -286,3 +286,12 @@ h1 {
 .login_form button:hover {
     background-color: lightgray;
 }
+/* moved from inline styles (Content-Security-Policy blocks inline styles) */
+.party_key_box {
+    font-size: 4em;
+    padding: 20px 30px;
+}
+
+.form_error {
+    color: red;
+}

@@ -9,7 +9,7 @@
             </div>
             <a href="{{ auth_uri }}">Verbinden</a>
         {% elif current_track %}
-            <img src="{{ current_track['coverart'] }}" alt="Cover">
+            {% if current_track['coverart'] %}<img src="{{ current_track['coverart'] }}" alt="Cover">{% endif %}
             <div class="current_text_container">
                 <p>{{ current_track['name'] }}</p>
                 <p>{{ current_track['artist'] }}</p>
@@ -21,11 +21,17 @@
         {% endif %}
     </div>
 
+    {% with messages = get_flashed_messages() %}
+        {% for message in messages %}
+            <div class="result alt_result">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
     {% if parties %}
         <div class="result_container">
         <h1>Eigene Partys</h1>
             {% for party in parties %}
-                <a href="/party/{{ party['party_key'] }}">
+                <a href="{{ url_for('party_view', party_key=party['party_key']) }}">
                     <div class="result">
                         <p>{{ party['party_key'] }}</p>
                     </div>

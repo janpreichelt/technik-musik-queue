@@ -1,27 +1,76 @@
 import os
-from secrets import token_hex
+from datetime import timedelta
+from urllib.parse import quote_plus
+
+
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
 
 
 class Config(object):
     # Flask
-    SECRET_KEY = token_hex(16)
+    # Must be set via environment, otherwise sessions break on every restart.
+    # app.py falls back to a random key and logs a warning if it is missing.
+    SECRET_KEY = os.environ.get('SECRET_KEY')
+    MAX_CONTENT_LENGTH = 16 * 1024  # the app only receives tiny forms
+
+    # Cookies
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SECURE = _env_bool('COOKIE_SECURE')
+    REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SAMESITE = 'Lax'
+    REMEMBER_COOKIE_SECURE = _env_bool('COOKIE_SECURE')
+    REMEMBER_COOKIE_DURATION = timedelta(days=14)
+
+    # CSRF: tokens stay bound to the session, but do not expire after an hour,
+    # otherwise guests with a party page open on their phone get errors.
+    WTF_CSRF_TIME_LIMIT = None
+
+    # Number of reverse proxies in front of the app (e.g. 1 for Caddy/nginx).
+    # Only set this if a proxy is actually in front, otherwise clients can spoof their IP.
+    TRUSTED_PROXIES = _env_int('TRUSTED_PROXIES', 0)
+
+    # Rate limiting
+    RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI', 'memory://')
+    RATELIMIT_LOGIN = os.environ.get('RATELIMIT_LOGIN', '10 per minute;50 per hour')
+    # Guests at a party often share one IP (school WiFi / NAT), so these are generous.
+    RATELIMIT_PARTY_VIEW = os.environ.get('RATELIMIT_PARTY_VIEW', '600 per minute')
+    RATELIMIT_PARTY_ENQUEUE = os.environ.get('RATELIMIT_PARTY_ENQUEUE', '60 per minute')
 
     # Login
-    # only used on first run, every new database will have this user
+    # only used on first run, every new database will have this user.
+    # If ADMIN_PASSWORD is not set, a random one is generated and printed to the log once.
     ADMIN_USER = os.environ.get('ADMIN_USER', 'admin')
-    ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', token_hex(16))
+    ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD') or None
 
     # Database
-    SQLALCHEMY_DATABASE_URI = "mariadb+mariadbconnector://{}:{}@{}:{}/{}".format(
-        os.environ.get('DATABASE_USER', 'spotipy'),
-        os.environ.get('DATABASE_PASSWORD', 'spotipy'),
-        os.environ.get('DATABASE_SERVER', '127.0.0.1'),
-        os.environ.get('DATABASE_PORT', '3307'),
-        os.environ.get('DATABASE_PATH', 'spotipy'))
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
+        "mariadb+mariadbconnector://{}:{}@{}:{}/{}".format(
+            quote_plus(os.environ.get('DATABASE_USER', 'spotipy')),
+            quote_plus(os.environ.get('DATABASE_PASSWORD', 'spotipy')),
+            os.environ.get('DATABASE_SERVER', '127.0.0.1'),
+            os.environ.get('DATABASE_PORT', '3307'),
+            os.environ.get('DATABASE_PATH', 'spotipy'))
+    SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Spotipy
     SPOTIPY_CLIENT_ID = os.environ.get('SPOTIPY_CLIENT_ID', 'client-id')
     SPOTIPY_CLIENT_SECRET = os.environ.get('SPOTIPY_CLIENT_SECRET', 'client-secret')
     SPOTIPY_REDIRECT_URI = os.environ.get('SPOTIPY_REDIRECT_URI', 'http://127.0.0.1:5000/authorize')
-    SPOTIPY_PERMISSION_SCOPE = os.environ.get('SPOTIPY_PERMISSION_SCOPE', "user-library-read app-remote-control user-read-currently-playing streaming user-modify-playback-state user-read-playback-position user-read-playback-state")
+    # Least privilege: only what the app actually uses
+    # (read current track / playback state, add to queue).
+    SPOTIPY_PERMISSION_SCOPE = os.environ.get(
+        'SPOTIPY_PERMISSION_SCOPE',
+        "user-read-currently-playing user-read-playback-state user-modify-playback-state")
