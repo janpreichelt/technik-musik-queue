@@ -145,7 +145,7 @@ def get_party_state(party):
             data = {}
         state['current'] = format_track(data.get('currently_playing'))
         state['queue'] = [track for track in map(format_track, data.get('queue') or []) if track]
-        if state['current'] and party.mark_played(state['current']['id']):
+        if state['current'] and party.mark_played(state['current']):
             db.session.commit()
 
     _state_cache.set(party.id, state, STATE_CACHE_SECONDS)
@@ -164,7 +164,7 @@ def invalidate_all_party_states():
 def upcoming_tracks(party, state, limit):
     """What plays next: our own queued wishes first (Spotify's queue endpoint often doesn't show them),
     then what Spotify reports, without duplicates."""
-    wishes = [dict(wish.as_track(), wished=True) for wish in party.upcoming_requests()]
+    wishes = [dict(wish.as_track(), wished=True, request_id=wish.id) for wish in party.upcoming_requests()]
     seen = {wish['id'] for wish in wishes}
     if state['current']:
         seen.add(state['current']['id'])

@@ -92,6 +92,32 @@ fake.queue.return_value = {'currently_playing': track(1), 'queue': [track(4)]}
 fresh(); up = g.get(f'/party/{key}').text
 with app.app_context(): ok(SongRequest.query.filter_by(track_id=track(1)['id']).first().status == 'played', 'wish marked played once it plays')
 ok('Wunsch' not in up[up.index('Als Nächstes'):], 'played wish gone from upcoming')
+
+# other version of the same song (different id, same title + artist) counts as played
+from datetime import timedelta
+from models import utcnow
+with app.app_context():
+    p_ = Party.query.filter_by(party_key=key).first()
+    w = SongRequest(p_, dict(track(3), artist='Artist'), 'g'); w.mark('queued'); db.session.add(w); db.session.commit(); wid_other = w.id
+other_version = dict(track(3), id='9'*22)
+fake.queue.return_value = {'currently_playing': other_version, 'queue': []}
+fresh(); g.get(f'/party/{key}')
+with app.app_context(): ok(db.session.get(SongRequest, wid_other).status == 'played', 'played detected by title + artist (other track id)')
+
+# missed while nobody was watching: drops out of the list by time
+with app.app_context():
+    p_ = Party.query.filter_by(party_key=key).first()
+    old_wish = SongRequest(p_, track(2), 'g'); old_wish.mark('queued'); old_wish.handled_at = utcnow() - timedelta(minutes=20)
+    new_wish = SongRequest(p_, track(1), 'g'); new_wish.mark('queued')
+    db.session.add_all([old_wish, new_wish]); db.session.commit()
+    ids = [w.id for w in p_.upcoming_requests()]
+    ok(old_wish.id not in ids and new_wish.id in ids, 'wish older than its possible play time is no longer upcoming')
+    new_id = new_wish.id
+# host removes a stuck wish by hand
+ok(o.post(f'/manage/{key}/wish/{new_id}/remove', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign remove -> 404')
+host.post(f'/manage/{key}/wish/{new_id}/remove', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
+with app.app_context(): ok(db.session.get(SongRequest, new_id).status == 'played', 'host removes queued wish from list')
+ok(host.post(f'/manage/{key}/wish/{new_id}/approve', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)}).status_code == 404, 'approve only for pending wishes')
 fake.queue.return_value = {'currently_playing': track(5), 'queue': [track(4)]}
 fresh()
 
@@ -119,7 +145,7 @@ ok(fake.add_to_queue.call_count == 1, 'paused party rejects request')
 fake.add_to_queue.reset_mock()
 settings(require_approval=True)
 g.post(f'/party/{key}/request', data={'id': track(3)['id'], 'csrf_token': t})
-with app.app_context(): wish = SongRequest.query.filter_by(track_id=track(3)['id']).first(); wid = wish.id
+with app.app_context(): wish = SongRequest.query.filter_by(track_id=track(3)['id'], status='pending').first(); wid = wish.id
 ok(wish is not None and wish.status == 'pending' and not fake.add_to_queue.called, 'approval: wish stored, not queued')
 ok('wartet auf Freigabe' in g.get(f'/party/{key}').text, 'approval flash')
 ok('Offene Wünsche (1)' in host.get(f'/manage/{key}').text, 'host sees wish')

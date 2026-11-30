@@ -322,6 +322,7 @@ def party_request(party_key):
 
     # remembered, so it shows up under "Als Nächstes" (see upcoming_tracks)
     wish = SongRequest(party, track, get_guest_id())
+    wish.track_id = track_id  # the id that was actually queued
     wish.mark(SongRequest.QUEUED)
     db.session.add(wish)
     db.session.commit()

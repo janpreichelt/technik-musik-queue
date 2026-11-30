@@ -293,9 +293,16 @@ def party_settings(party_key):
 @login_required
 def party_wish_action(party_key, request_id, action):
     party = own_party_or_404(party_key)
-    wish = party.requests.filter_by(id=request_id, status=SongRequest.PENDING).first()
-    if wish is None or action not in ('approve', 'reject'):
+    wish = party.requests.filter_by(id=request_id).first()
+    allowed = {SongRequest.PENDING: ('approve', 'reject'), SongRequest.QUEUED: ('remove',)}
+    if wish is None or action not in allowed.get(wish.status, ()):
         abort(404)
+
+    if action == 'remove':
+        # e.g. skipped or removed in Spotify: only takes it off our "Als Nächstes" list
+        wish.mark(SongRequest.PLAYED)
+        db.session.commit()
+        return redirect(manage_url(party) + '#upcoming')
 
     if action == 'reject':
         wish.mark(SongRequest.REJECTED)

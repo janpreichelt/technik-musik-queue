@@ -20,6 +20,8 @@ PASSWORD_HASH_METHOD = 'pbkdf2:sha256:1000000'
 
 DEFAULT_ENQUEUE_COOLDOWN = 60
 UPCOMING_MAX_AGE_HOURS = 3
+DEFAULT_TRACK_MS = 4 * 60 * 1000  # for wishes stored before durations were saved
+PLAYED_BUFFER_SECONDS = 10 * 60  # the song that was running when the wish was queued
 
 
 def id_generator(length=PARTY_KEY_LENGTH, characters=PARTY_KEY_CHARACTERS):
@@ -196,19 +198,42 @@ class Party(db.Model):
 
         Spotify's queue endpoint is unreliable (sometimes only 2 entries, no difference between
         queued songs and the rest of the playlist), so we keep track of our own wishes.
-        Entries older than a few hours are ignored, e.g. if the host skipped or cleared them.
-        """
-        since = utcnow() - timedelta(hours=UPCOMING_MAX_AGE_HOURS)
-        return (self.requests.filter(SongRequest.status == SongRequest.QUEUED, SongRequest.handled_at >= since)
-                .order_by(SongRequest.handled_at.asc(), SongRequest.id.asc()).all())
 
-    def mark_played(self, current_track_id):
+        A wish is "played" when we see it as the current track (mark_played). If nobody had the
+        page open at that moment (or the server was down), a time limit takes over: queued songs
+        play before anything else, so a wish is surely over once all wishes up to it could have
+        played completely, plus a buffer for the song that was running when it was queued.
+        """
+        now = utcnow()
+        since = now - timedelta(hours=UPCOMING_MAX_AGE_HOURS)
+        queued = (self.requests.filter(SongRequest.status == SongRequest.QUEUED, SongRequest.handled_at >= since)
+                  .order_by(SongRequest.handled_at.asc(), SongRequest.id.asc()).all())
+        upcoming = []
+        playtime = 0  # seconds of wishes up to and including this one
+        for wish in queued:
+            playtime += (wish.duration_ms or DEFAULT_TRACK_MS) / 1000
+            if wish.handled_at + timedelta(seconds=playtime + PLAYED_BUFFER_SECONDS) > now:
+                upcoming.append(wish)
+        return upcoming
+
+    def mark_played(self, current_track):
         """The current track is a queued wish: it and every wish queued before it are done
-        (the Spotify queue is first in, first out). Returns True if something changed."""
-        if not current_track_id:
+        (the Spotify queue is first in, first out). Returns True if something changed.
+
+        Matched by id, and by title + artist, because Spotify sometimes plays another version
+        of the same song (single vs. album, other market) with a different id."""
+        if not current_track:
             return False
-        playing = (self.requests.filter_by(status=SongRequest.QUEUED, track_id=current_track_id)
-                   .order_by(SongRequest.handled_at.asc()).first())
+        name = (current_track.get('name') or '').strip().lower()
+        artist = (current_track.get('artist') or '').strip().lower()
+        playing = None
+        for wish in (self.requests.filter_by(status=SongRequest.QUEUED)
+                     .order_by(SongRequest.handled_at.asc(), SongRequest.id.asc())):
+            if wish.track_id == current_track.get('id') or (
+                    name and (wish.name or '').strip().lower() == name
+                    and (wish.artist or '').strip().lower() == artist):
+                playing = wish
+                break
         if playing is None:
             return False
         for wish in self.requests.filter(SongRequest.status == SongRequest.QUEUED,
@@ -255,6 +280,7 @@ class SongRequest(db.Model):
     artist = db.Column(db.String(255))
     coverart = db.Column(db.String(255))
     explicit = db.Column(db.Boolean, nullable=False, default=False)
+    duration_ms = db.Column(db.Integer)
 
     status = db.Column(db.String(16), nullable=False, default=PENDING, index=True)
     guest_id = db.Column(db.String(32))
@@ -271,6 +297,7 @@ class SongRequest(db.Model):
         coverart = track.get('coverart')
         self.coverart = coverart if coverart and len(coverart) <= 255 else None
         self.explicit = bool(track.get('explicit'))
+        self.duration_ms = track.get('duration_ms') or None
         self.guest_id = guest_id
         self.status = self.PENDING
 
@@ -337,6 +364,9 @@ _ADDED_COLUMNS = {
         'spotify_connection_id': 'INTEGER NULL',
         'name': 'VARCHAR(64)',
         'active': 'BOOLEAN NOT NULL DEFAULT 1',
+    },
+    'song_request': {
+        'duration_ms': 'INTEGER NULL',
     },
     'party_config': {
         'block_explicit': 'BOOLEAN NOT NULL DEFAULT 0',

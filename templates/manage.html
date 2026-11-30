@@ -81,12 +81,19 @@
     </section>
 
     <div id="live-upcoming" data-live>
-    <section class="card">
+    <section class="card" id="upcoming">
         <h2>Als Nächstes</h2>
         {% if upcoming %}
             <ol class="list">
                 {% for track in upcoming %}
-                    <li class="item">{{ track_info(track) }}</li>
+                    <li class="item">
+                        {{ track_info(track) }}
+                        {% if track.wished %}
+                            <form method="post" action="{{ url_for('party_wish_action', party_key=party.party_key, request_id=track.request_id, action='remove') }}">
+                                {{ csrf() }}<button type="submit" class="icon_btn icon_btn_danger" title="Aus der Liste nehmen (z.B. in Spotify übersprungen)">✕</button>
+                            </form>
+                        {% endif %}
+                    </li>
                 {% endfor %}
             </ol>
         {% else %}
