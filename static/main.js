@@ -86,6 +86,11 @@
                     part.replaceWith(document.importNode(replacement, true));
                 }
             });
+            // search form and results stay as they are, but disappear while wishes are paused
+            var paused = document.querySelector('[data-paused]') !== null;
+            document.querySelectorAll('[data-hide-when-paused]').forEach(function (element) {
+                element.hidden = paused;
+            });
             var freshRoot = fresh.querySelector('[data-live-version]');
             return freshRoot ? freshRoot.getAttribute('data-live-version') : null;
         }

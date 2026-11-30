@@ -141,6 +141,22 @@ ok('pausiert' in p.text and 'Suchergebnisse' not in p.text, 'paused party hides 
 g.post(f'/party/{key}/request', data={'id': track(3)['id'], 'csrf_token': t})
 ok(fake.add_to_queue.call_count == 1, 'paused party rejects request')
 
+# --- one click toggle + empty cooldown field
+settings(active=True)
+host.post(f'/manage/{key}/toggle', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
+with app.app_context(): ok(Party.query.filter_by(party_key=key).first().active is False, 'toggle pauses wishes')
+ok('Wünsche öffnen' in host.get(f'/manage/{key}').text, 'toggle button shows "Wünsche öffnen"')
+host.post(f'/manage/{key}/toggle', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
+with app.app_context(): ok(Party.query.filter_by(party_key=key).first().active is True, 'toggle opens wishes again')
+ok(o.post(f'/manage/{key}/toggle', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign toggle -> 404')
+fresh()
+r = host.post(f'/manage/{key}/settings', data={'party-name': 'Abifeier', 'party-enqueue_cooldown': '',
+              'party-csrf_token': csrf(host.get(f'/manage/{key}').text)})
+with app.app_context():
+    pp = Party.query.filter_by(party_key=key).first()
+    ok(pp.active is False and pp.config.enqueue_cooldown == 0, 'empty cooldown saves (as 0), pause via checkbox works')
+settings(active=True)
+
 # --- approval mode
 fake.add_to_queue.reset_mock()
 settings(require_approval=True)

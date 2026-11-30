@@ -14,7 +14,12 @@
             <p class="muted">{{ 'Wünsche sind offen' if party.active else 'Wünsche sind pausiert' }}
                 {% if party.active_connection %} · läuft über {{ party.active_connection.name }}{% if party.active_connection.spotify_user %} ({{ party.active_connection.spotify_user }}){% endif %}{% endif %}</p>
             <div class="button_row">
-                <a class="btn" href="{{ url_for('party_view', party_key=party.party_key) }}" target="_blank" rel="noopener">Gäste-Seite</a>
+                <form method="post" action="{{ url_for('party_toggle_active', party_key=party.party_key) }}">
+                    {{ csrf() }}
+                    <button type="submit" class="btn {{ 'btn_danger' if party.active else '' }}">
+                        {{ 'Wünsche pausieren' if party.active else 'Wünsche öffnen' }}</button>
+                </form>
+                <a class="btn btn_secondary" href="{{ url_for('party_view', party_key=party.party_key) }}" target="_blank" rel="noopener">Gäste-Seite</a>
                 <a class="btn btn_secondary" href="{{ url_for('party_screen', party_key=party.party_key) }}" target="_blank" rel="noopener">Beamer-Ansicht</a>
             </div>
         </div>

@@ -28,13 +28,13 @@
             <div>
                 <h2>Als Nächstes</h2>
                 <ol id="queue" class="screen_list">
-                    {% for track in state.queue %}<li><strong>{{ track.name }}</strong> <span>{{ track.artist }}</span>{% if track.wished %} <em>Wunsch</em>{% endif %}</li>{% endfor %}
+                    {% for track in state.queue %}<li>{% if track.coverart %}<img src="{{ track.coverart }}" alt="" class="screen_thumb">{% else %}<span class="screen_thumb"></span>{% endif %}<span class="screen_track"><strong>{{ track.name }}</strong> <span>{{ track.artist }}</span>{% if track.wished %} <em>Wunsch</em>{% endif %}</span></li>{% endfor %}
                 </ol>
             </div>
             <div id="wishes-block" {% if not state.wishes %}hidden{% endif %}>
                 <h2>Wunschliste</h2>
                 <ol id="wishes" class="screen_list">
-                    {% for wish in state.wishes %}<li><em>▲ {{ wish.votes }}</em> <strong>{{ wish.name }}</strong> <span>{{ wish.artist }}</span></li>{% endfor %}
+                    {% for wish in state.wishes %}<li><em class="screen_votes">▲ {{ wish.votes }}</em>{% if wish.coverart %}<img src="{{ wish.coverart }}" alt="" class="screen_thumb">{% else %}<span class="screen_thumb"></span>{% endif %}<span class="screen_track"><strong>{{ wish.name }}</strong> <span>{{ wish.artist }}</span></span></li>{% endfor %}
                 </ol>
             </div>
         </section>

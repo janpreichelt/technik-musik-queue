@@ -7,18 +7,23 @@
 
     <div id="live-now" data-live>{{ now_playing(current_track) }}</div>
 
-    {% if party.active %}
-        <form method="get" action="{{ url_for('party_view', party_key=party.party_key) }}" class="search">
-            <input placeholder="Song oder Künstler suchen..." name="search" type="search" value="{{ search }}"
-                   maxlength="100" data-select-on-focus autocomplete="off" required aria-label="Suche">
-            <button type="submit" class="btn">Suchen</button>
-        </form>
-    {% else %}
-        <div class="flash flash_info">Wünsche sind gerade pausiert.</div>
-    {% endif %}
+    {# The pause notice is a live part; search form and results are not (so typing isn't interrupted),
+       main.js hides them while a [data-paused] element exists. #}
+    <div id="live-status" data-live>
+        {% if not party.active %}
+            <div class="flash flash_info" data-paused>Wünsche sind gerade pausiert.</div>
+        {% endif %}
+    </div>
+
+    <form method="get" action="{{ url_for('party_view', party_key=party.party_key) }}" class="search"
+          data-hide-when-paused {% if not party.active %}hidden{% endif %}>
+        <input placeholder="Song oder Künstler suchen..." name="search" type="search" value="{{ search }}"
+               maxlength="100" data-select-on-focus autocomplete="off" required aria-label="Suche">
+        <button type="submit" class="btn">Suchen</button>
+    </form>
 
     {% if results is not none %}
-        <section class="card">
+        <section class="card" data-hide-when-paused>
             <h2>Suchergebnisse</h2>
             {% if results %}
                 <ul class="list">

@@ -6,22 +6,35 @@
         list.replaceChildren();
         tracks.forEach(function (track) {
             var item = document.createElement('li');
+            if (withVotes) {
+                // votes first, so long titles can't push them out of view
+                var votes = document.createElement('em');
+                votes.className = 'screen_votes';
+                votes.textContent = '▲ ' + track.votes;
+                item.append(votes);
+            }
+            var cover;
+            if (track.coverart) {
+                cover = document.createElement('img');
+                cover.src = track.coverart;
+                cover.alt = '';
+            } else {
+                cover = document.createElement('span');
+            }
+            cover.className = 'screen_thumb';
+            var text = document.createElement('span');
+            text.className = 'screen_track';
             var name = document.createElement('strong');
             name.textContent = track.name;
             var artist = document.createElement('span');
             artist.textContent = ' ' + track.artist;
-            if (withVotes) {
-                // votes first, so long titles can't push them out of view
-                var votes = document.createElement('em');
-                votes.textContent = '▲ ' + track.votes + ' ';
-                item.append(votes);
-            }
-            item.append(name, artist);
+            text.append(name, artist);
             if (!withVotes && track.wished) {
                 var badge = document.createElement('em');
                 badge.textContent = ' Wunsch';
-                item.append(badge);
+                text.append(badge);
             }
+            item.append(cover, text);
             list.append(item);
         });
     }

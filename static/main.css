@@ -561,15 +561,37 @@ body.screen .page {
 
 .screen_list {
     margin: 0;
-    padding-left: 1.4em;
+    padding: 0;
+    list-style: none;
     font-size: 2.8vh;
 }
 
 .screen_list li {
-    margin-bottom: 1.2vh;
+    display: flex;
+    align-items: center;
+    gap: 1.2vw;
+    margin-bottom: 1.4vh;
+    min-width: 0;
+}
+
+.screen_thumb {
+    width: 6.5vh;
+    height: 6.5vh;
+    object-fit: cover;
+    border-radius: 4px;
+    flex-shrink: 0;
+    background-color: #333;
+}
+
+.screen_track {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.screen_votes {
+    flex-shrink: 0;
 }
 
 .screen_list span {
@@ -579,7 +601,9 @@ body.screen .page {
 .screen_list em {
     color: var(--green);
     font-style: normal;
-    display: inline-block;
+}
+
+.screen_list .screen_votes {
     min-width: 3.2em;
 }
 
@@ -693,4 +717,13 @@ select {
 /* live refresh wrappers: invisible for the layout, children take part in the page flex/gap */
 [data-live] {
     display: contents;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* grid columns may shrink, so long titles end with "…" instead of being cut off */
+.screen_lists > div {
+    min-width: 0;
 }

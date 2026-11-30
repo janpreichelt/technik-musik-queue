@@ -13,7 +13,8 @@ class PartyForm(FlaskForm):
     name = StringField('Name', validators=[Optional(), Length(max=64)])
     active = BooleanField('Wünsche erlaubt')
     enqueue_cooldown = IntegerField('Wartezeit pro Gast (Sekunden)', default=60,
-                                    validators=[NumberRange(min=0, max=3600)])
+                                    validators=[Optional(), NumberRange(min=0, max=3600,
+                                                                        message='Wartezeit: 0 bis 3600 Sekunden')])
     block_explicit = BooleanField('Keine Explicit-Songs')
     require_approval = BooleanField('Wünsche erst freigeben')
     allow_voting = BooleanField('Gäste dürfen abstimmen')

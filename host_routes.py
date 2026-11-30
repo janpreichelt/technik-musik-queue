@@ -271,7 +271,7 @@ def party_settings(party_key):
     party.name = (form.name.data or '').strip() or None
     party.active = form.active.data
     config = party.config
-    config.enqueue_cooldown = form.enqueue_cooldown.data
+    config.enqueue_cooldown = form.enqueue_cooldown.data or 0  # empty field = no wait
     config.block_explicit = form.block_explicit.data
     config.require_approval = form.require_approval.data
     config.allow_voting = form.allow_voting.data
@@ -286,6 +286,16 @@ def party_settings(party_key):
 
     db.session.commit()
     flash('Einstellungen gespeichert.', 'success')
+    return redirect(manage_url(party))
+
+
+@app.route('/manage/<party_key>/toggle', methods=['POST'])
+@login_required
+def party_toggle_active(party_key):
+    party = own_party_or_404(party_key)
+    party.active = not party.active
+    db.session.commit()
+    flash('Wünsche sind jetzt offen.' if party.active else 'Wünsche sind pausiert.', 'success')
     return redirect(manage_url(party))
 
 
