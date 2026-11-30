@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Selectable design: "Spotify-Grün" or "Dark Dashboard" (near black, hairline borders, Geist fonts,
+  glowing accents), per party in the party settings and per user under "Konto"
+- Geist and Geist Mono self-hosted (SIL Open Font License, see `static/fonts/LICENSE-Geist.txt`)
+
 ## v1.0.0 (2026-11-30)
 
 First release of the fork. Built on the original version by Nick Strodthoff, who founded the project.

@@ -1,5 +1,6 @@
 from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, BooleanField, IntegerField, SelectField
+from models import THEMES, DEFAULT_THEME
 from wtforms.validators import DataRequired, Length, NumberRange, EqualTo, Optional, Regexp
 
 
@@ -20,6 +21,7 @@ class PartyForm(FlaskForm):
     allow_voting = BooleanField('Gäste dürfen abstimmen')
     # choices are set per request: 0 = owner's default connection
     spotify_connection = SelectField('Spotify-Konto', coerce=int, default=0)
+    theme = SelectField('Design', choices=list(THEMES.items()), default=DEFAULT_THEME)
 
 
 class NewPartyForm(FlaskForm):
@@ -48,3 +50,7 @@ class NewUserForm(FlaskForm):
                                                         Regexp(r'^[A-Za-z0-9._-]+$',
                                                                message='Nur Buchstaben, Zahlen, . _ -')])
     is_admin = BooleanField('Admin (darf Benutzer verwalten)')
+
+
+class ThemeForm(FlaskForm):
+    theme = SelectField('Design', choices=list(THEMES.items()), default=DEFAULT_THEME)

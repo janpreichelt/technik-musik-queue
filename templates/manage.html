@@ -70,6 +70,8 @@
                 {{ form.name(maxlength=64, placeholder="Party " ~ party.party_key) }}</label>
             <label>{{ form.spotify_connection.label.text }}
                 {{ form.spotify_connection() }}</label>
+            <label>{{ form.theme.label.text }} (Gästeseite, Beamer und diese Verwaltung)
+                {{ form.theme() }}</label>
             <label class="checkbox">{{ form.active() }} {{ form.active.label.text }}</label>
             <label>{{ form.enqueue_cooldown.label.text }}
                 {{ form.enqueue_cooldown(min=0, max=3600, inputmode="numeric") }}</label>

@@ -19,6 +19,10 @@ PARTY_KEY_CHARACTERS = string.ascii_uppercase + string.digits
 PASSWORD_HASH_METHOD = 'pbkdf2:sha256:1000000'
 
 DEFAULT_ENQUEUE_COOLDOWN = 60
+
+# Selectable looks. Per party (guest page, beamer, party management) and per user (own pages).
+THEMES = {'spotify': 'Spotify-Grün', 'dark': 'Dark Dashboard'}
+DEFAULT_THEME = 'spotify'
 UPCOMING_MAX_AGE_HOURS = 3
 DEFAULT_TRACK_MS = 4 * 60 * 1000  # for wishes stored before durations were saved
 PLAYED_BUFFER_SECONDS = 10 * 60  # the song that was running when the wish was queued
@@ -47,6 +51,7 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(32), index=True, unique=True)
     password = db.Column(db.String(255))
     is_admin = db.Column(db.Boolean, nullable=False, default=False)
+    theme = db.Column(db.String(32), nullable=False, default=DEFAULT_THEME)
     # legacy, only read once to migrate old tokens into SpotifyConnection
     oauth_token = db.relationship('OAuthToken', backref='user', uselist=False, cascade='all, delete-orphan')
     parties = db.relationship('Party', back_populates='owner', order_by='Party.created_at.desc()',
@@ -151,6 +156,7 @@ class Party(db.Model):
     name = db.Column(db.String(64))
     # guests can only send requests while the party is active
     active = db.Column(db.Boolean, nullable=False, default=True)
+    theme = db.Column(db.String(32), nullable=False, default=DEFAULT_THEME)
     created_at = db.Column(db.DateTime, default=utcnow)
     config = db.relationship('PartyConfig', backref='party', uselist=False, cascade='all, delete-orphan')
     requests = db.relationship('SongRequest', back_populates='party', cascade='all, delete-orphan',
@@ -359,8 +365,10 @@ def create_party(owner, name=None):
 _ADDED_COLUMNS = {
     'user': {
         'is_admin': 'BOOLEAN NOT NULL DEFAULT 0',
+        'theme': "VARCHAR(32) NOT NULL DEFAULT 'spotify'",
     },
     'party': {
+        'theme': "VARCHAR(32) NOT NULL DEFAULT 'spotify'",
         'spotify_connection_id': 'INTEGER NULL',
         'name': 'VARCHAR(64)',
         'active': 'BOOLEAN NOT NULL DEFAULT 1',

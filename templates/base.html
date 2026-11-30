@@ -3,16 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1DB954">
+    <meta name="theme-color" content="{{ '#0c0c0d' if page_theme == 'dark' else '#1DB954' }}">
     <title>{{ title }}</title>
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
     <link rel="icon" href="{{ url_for('static', filename='favicon-32.png') }}" type="image/png" sizes="32x32">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+    {% if page_theme != 'spotify' %}<link rel="stylesheet" href="{{ url_for('static', filename='themes/' ~ page_theme ~ '.css') }}">{% endif %}
     <script src="{{ url_for('static', filename='main.js') }}" defer></script>
     {% block head %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="theme-{{ page_theme }} {% block body_class %}{% endblock %}">
 {% block header %}{% endblock %}
 <main class="page" data-live-interval="{{ config.LIVE_POLL_SECONDS * 1000 }}" {% block main_attrs %}{% endblock %}>
     {% if not request.args.get('partial') %}{# live refresh requests must not eat flash messages #}

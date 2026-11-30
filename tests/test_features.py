@@ -318,6 +318,34 @@ with app.app_context():
        and SpotifyConnection.query.filter_by(name='Lenas Spotify').first() is None, 'delete user cascades parties and connections')
 ok(host.get('/favicon.ico').status_code == 200, 'favicon.ico served')
 
+
+# ---------------------------------------------------------------------------
+# themes
+# ---------------------------------------------------------------------------
+with app.app_context():
+    tp = Party.query.filter(Party.owner.has(username='admin')).first(); tkey = tp.party_key
+ok('themes/dark.css' not in g.get(f'/party/{tkey}').text, 'default theme: no dark stylesheet')
+mt = host.get(f'/manage/{tkey}').text
+ok('Dark Dashboard' in mt, 'theme select in party settings')
+host.post(f'/manage/{tkey}/settings', data={'party-enqueue_cooldown': '0', 'party-active': 'y', 'party-theme': 'dark',
+          'party-spotify_connection': '0', 'party-csrf_token': csrf(mt)})
+with app.app_context(): ok(Party.query.filter_by(party_key=tkey).first().theme == 'dark', 'party theme saved')
+gp = g.get(f'/party/{tkey}').text
+ok('themes/dark.css' in gp and 'theme-dark' in gp, 'guest page uses the party theme')
+ok('themes/dark.css' in g.get(f'/party/{tkey}/screen').text, 'beamer uses the party theme')
+ok('themes/dark.css' in host.get(f'/manage/{tkey}').text, 'manage page uses the party theme')
+ok('themes/dark.css' not in host.get('/user').text, 'dashboard uses the user theme, not the party theme')
+host.post(f'/manage/{tkey}/settings', data={'party-enqueue_cooldown': '0', 'party-active': 'y', 'party-theme': 'evil"><script>',
+          'party-spotify_connection': '0', 'party-csrf_token': csrf(host.get(f'/manage/{tkey}').text)})
+with app.app_context(): ok(Party.query.filter_by(party_key=tkey).first().theme == 'dark', 'unknown theme rejected')
+host.post('/user/theme', data={'th-theme': 'dark', 'th-csrf_token': csrf(host.get('/user').text)})
+ok('themes/dark.css' in host.get('/user').text, 'user theme for own pages')
+ok(g.get('/static/themes/dark.css').status_code == 200 and g.get('/static/fonts/Geist-Variable.woff2').status_code == 200,
+   'theme stylesheet and self-hosted font served')
+with app.app_context():
+    db.session.execute(db.text("UPDATE party SET theme='gone' WHERE party_key=:k"), {'k': tkey}); db.session.commit()
+ok('themes/gone.css' not in g.get(f'/party/{tkey}').text, 'unknown theme in the database falls back to default')
+
 print('\nFAILED:', fails if fails else 'none')
 
 sys.exit(1 if 'fails' in globals() and fails else 0)

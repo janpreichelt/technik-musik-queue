@@ -1,13 +1,13 @@
 """Routes for logged-in hosts: dashboard, Spotify connection, party management."""
 import secrets
 
-from flask import render_template, url_for, request, redirect, flash, session, abort
+from flask import render_template, url_for, request, redirect, flash, session, abort, g
 from flask_login import current_user, login_required
 from spotipy.oauth2 import SpotifyOauthError
 
 from app import app, db
 from routes import live_version
-from forms import PartyForm, NewPartyForm, PasswordForm, SpotifyConnectionForm
+from forms import PartyForm, NewPartyForm, PasswordForm, SpotifyConnectionForm, ThemeForm
 from models import Party, SongRequest, SpotifyConnection, create_party
 from spotify_service import (SPOTIFY_DASHBOARD_URL, SPOTIFY_ERRORS, check_app_credentials, format_track,
                              get_auth_manager, get_party_state, get_spotify, invalidate_all_party_states,
@@ -62,6 +62,7 @@ def user_view():
                            new_party_form=NewPartyForm(prefix='new'),
                            connection_form=SpotifyConnectionForm(prefix='sp'),
                            password_form=PasswordForm(prefix='pw'),
+                           theme_form=ThemeForm(prefix='th', theme=current_user.theme),
                            redirect_uri=app.config['SPOTIPY_REDIRECT_URI'],
                            dashboard_url=SPOTIFY_DASHBOARD_URL,
                            server_app=server_app_available())
@@ -204,6 +205,19 @@ def flash_form_errors(form):
             flash(error, 'error')
 
 
+@app.route('/user/theme', methods=['POST'])
+@login_required
+def change_theme():
+    form = ThemeForm(prefix='th')
+    if form.validate_on_submit():
+        current_user.theme = form.theme.data
+        db.session.commit()
+        flash('Design gespeichert.', 'success')
+    else:
+        flash_form_errors(form)
+    return redirect(url_for('user_view'))
+
+
 @app.route('/user/password', methods=['POST'])
 @login_required
 def change_password():
@@ -244,8 +258,10 @@ def party_new():
 @login_required
 def party_manage(party_key):
     party = own_party_or_404(party_key)
+    g.theme = party.theme
     form = party_form(party)
     form.name.data = party.name
+    form.theme.data = party.theme
     form.active.data = party.active
     form.spotify_connection.data = party.spotify_connection_id or 0
     state = get_party_state(party)
@@ -270,6 +286,7 @@ def party_settings(party_key):
 
     party.name = (form.name.data or '').strip() or None
     party.active = form.active.data
+    party.theme = form.theme.data
     config = party.config
     config.enqueue_cooldown = form.enqueue_cooldown.data or 0  # empty field = no wait
     config.block_explicit = form.block_explicit.data

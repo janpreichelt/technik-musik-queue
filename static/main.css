@@ -727,3 +727,13 @@ select {
 .screen_lists > div {
     min-width: 0;
 }
+
+/* visible for screen readers only */
+.sr_only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}

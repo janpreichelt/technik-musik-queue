@@ -1,0 +1,148 @@
+/* Theme "Dark Dashboard": near black, hairline borders, Geist + Geist Mono, glowing accents.
+   Loaded after main.css on pages whose theme is "dark" (body.theme-dark). */
+@font-face {
+    font-family: "Geist";
+    src: url("../fonts/Geist-Variable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Geist Mono";
+    src: url("../fonts/GeistMono-Variable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+body.theme-dark {
+    --green: #ededef;          /* primary actions are white here */
+    --green-dark: #cfcfd3;
+    --bg: #0c0c0d;
+    --card: #121214;
+    --card-hover: #1a1a1d;
+    --text: #ededef;
+    --muted: #8a8a8f;
+    --danger: #ff5f5f;
+    --radius: 14px;
+    --shadow: none;
+    --line: #232326;
+    --live: #4cd38a;
+    --wish: #f5c84c;
+    --mono: "Geist Mono", ui-monospace, monospace;
+    font-family: "Geist", system-ui, sans-serif;
+    background: radial-gradient(circle at 20% -10%, #1f1f22 0, var(--bg) 55%) fixed;
+}
+
+.theme-dark a { color: #b4b4b8; }
+.theme-dark h1 { font-weight: 500; letter-spacing: -0.02em; }
+
+/* cards and section titles as mono labels */
+.theme-dark .card { border: 1px solid var(--line); }
+.theme-dark .card h2,
+.theme-dark .label {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: #6e6e73;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* now playing: dark card with a glowing "live" dot instead of the green block */
+.theme-dark .now {
+    background: var(--card);
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+.theme-dark .now_text { text-shadow: none; }
+.theme-dark .now_text strong { font-weight: 500; }
+.theme-dark .now .label::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--live);
+    box-shadow: 0 0 10px var(--live);
+    vertical-align: middle;
+}
+.theme-dark .now_cover,
+.theme-dark .cover { border-radius: 10px; }
+.theme-dark .now_cover { box-shadow: 0 10px 30px rgba(245, 200, 76, 0.18); }
+
+/* buttons */
+.theme-dark .btn { border-radius: 10px; color: #0c0c0d; font-weight: 500; }
+.theme-dark .btn_secondary { background: #1c1c1f; color: var(--text); border: 1px solid #2a2a2e; }
+.theme-dark .btn_secondary:hover { background: #242428; }
+.theme-dark .btn_danger { background: transparent; color: var(--danger); border: 1px solid rgba(255, 95, 95, 0.5); }
+.theme-dark .btn_danger:hover { background: rgba(255, 95, 95, 0.12); color: var(--danger); }
+.theme-dark .icon_btn { background: #1c1c1f; color: var(--live); border: 1px solid #2a2a2e; }
+.theme-dark .icon_btn_danger { color: #b4b4b8; }
+.theme-dark .item_action { color: var(--text); font-weight: 500; }
+
+/* votes and badges */
+.theme-dark .vote,
+.theme-dark .vote_count {
+    font-family: var(--mono);
+    border-radius: 10px;
+    border: 1px solid #2a2a2e;
+    background: #1c1c1f;
+    color: #b4b4b8;
+}
+.theme-dark .vote_count { background: transparent; border-color: transparent; }
+.theme-dark .vote.voted {
+    background: rgba(76, 211, 138, 0.12);
+    color: var(--live);
+    border-color: rgba(76, 211, 138, 0.4);
+    box-shadow: 0 0 14px rgba(76, 211, 138, 0.18);
+}
+.theme-dark .badge { background: #2a2a2e; color: #b4b4b8; font-family: var(--mono); }
+.theme-dark .badge_green {
+    background: transparent;
+    color: var(--wish);
+    border: 1px solid rgba(245, 200, 76, 0.4);
+}
+
+/* form fields */
+.theme-dark input[type="text"],
+.theme-dark input[type="search"],
+.theme-dark input[type="password"],
+.theme-dark input[type="number"],
+.theme-dark select {
+    background: #111113;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.theme-dark input:focus-visible,
+.theme-dark select:focus-visible { outline: 2px solid #5b9cff; }
+.theme-dark input[type="checkbox"] { accent-color: var(--live); }
+
+/* misc */
+.theme-dark .flash { border: 1px solid var(--line); border-left-width: 4px; }
+.theme-dark .flash_success { border-left-color: var(--live); }
+.theme-dark .party_key { font-family: var(--mono); font-weight: 500; }
+.theme-dark .status_dot.status_ok { background: var(--live); box-shadow: 0 0 8px var(--live); }
+.theme-dark .guide summary { color: var(--text); }
+.theme-dark .footer { background: linear-gradient(transparent, var(--bg) 40%); }
+
+/* beamer view */
+.theme-dark .screen_now { background: var(--card); border: 1px solid var(--line); }
+.theme-dark .screen_now h1 { text-shadow: none; }
+.theme-dark .screen_join { border: 1px solid var(--line); }
+.theme-dark .screen_lists h2 { font-family: var(--mono); font-weight: 400; color: #6e6e73; }
+.theme-dark .screen_list em { color: var(--wish); }
+.theme-dark .screen_list .screen_votes { color: var(--live); }
+.theme-dark .screen_thumb { border-radius: 8px; }
+.theme-dark .screen_now .label { font-size: 2.2vh; }
+.theme-dark .screen_now .label::before {
+    content: "";
+    display: inline-block;
+    width: 1.2vh;
+    height: 1.2vh;
+    margin-right: 1vh;
+    border-radius: 50%;
+    background: var(--live);
+    box-shadow: 0 0 12px var(--live);
+    vertical-align: middle;
+}

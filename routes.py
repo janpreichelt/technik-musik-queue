@@ -17,7 +17,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import app, db, limiter
 from forms import LoginForm
-from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD
+from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD, THEMES, DEFAULT_THEME
 from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_party_spotify, format_track, queue_track,
                              upcoming_tracks)
 
@@ -100,7 +100,13 @@ def qr_data_uri(url):
 
 @app.context_processor
 def template_helpers():
-    return {'public_party_url': public_party_url, 'qr_data_uri': qr_data_uri}
+    return {'public_party_url': public_party_url, 'qr_data_uri': qr_data_uri, 'page_theme': page_theme()}
+
+
+def page_theme():
+    """Look of the current page: the party's on party pages (g.theme), else the user's own."""
+    theme = g.get('theme') or (current_user.theme if current_user.is_authenticated else None)
+    return theme if theme in THEMES else DEFAULT_THEME
 
 
 def cooldown_remaining(party):
@@ -234,6 +240,7 @@ def party_view(party_key):
         return redirect(url_for('index'))
     if party.party_key != party_key:
         return redirect(url_for('party_view', party_key=party.party_key, **request.args))
+    g.theme = party.theme
 
     state = get_party_state(party)
     if not state['connected']:
@@ -434,6 +441,7 @@ def party_screen(party_key):
         abort(404)
     if party.party_key != party_key:
         return redirect(url_for('party_screen', party_key=party.party_key))
+    g.theme = party.theme
     return render_template('screen.html', title=party.display_name, party=party,
                            state=screen_state(party))
 
