@@ -1,0 +1,35 @@
+# Changelog
+
+## v1.0.0 (unreleased)
+
+First release of the fork. Compared to the original version by Nick Strodthoff:
+
+### New
+- Own login per host; admins create users, reset passwords, grant admin rights
+- Spotify connections: every host adds their own Spotify app (client id + secret, checked with Spotify)
+  and account, with a step by step guide in the dashboard; one default, selectable per party
+- Multiple parties per host with name, key, pause button and settings
+- Modes: direct, approval, voting with Auto-DJ, voting + approval
+- Explicit filter (checked server side), cooldown per guest
+- Guests see what's playing and what's up next; songs already playing or queued can't be wished again
+- Beamer view with QR code, covers, queue and wishlist
+- Live updates on guest, host and beamer pages (every 4 s, paused in background tabs)
+- Own tracking of queued wishes, because Spotify's queue endpoint doesn't show them reliably
+- Mobile first design, favicon, Enter submits / Shift+Enter new line
+
+### Security
+- Dependencies updated (17 known vulnerabilities in Werkzeug, Flask, spotipy)
+- `/init` route removed (was public and showed the admin password), database set up on startup
+- Spotify tokens removed from the Git history
+- CSRF protection, OAuth `state`, no open redirects, strict CSP and security headers
+- Rate limits for login, party pages and guessing party keys
+- gunicorn instead of the Flask dev server, non-root container, `.env` and data no longer copied into the image
+- Minimal Spotify scope, secrets only from the environment
+
+### Operations
+- MariaDB 11.4 with healthcheck and automatic upgrade of existing data
+- Automatic schema migration, old Spotify login migrated into a connection
+- All settings via environment variables, see README
+
+### Upgrading from the original version
+See [README → Upgrading](README.md#upgrading).
