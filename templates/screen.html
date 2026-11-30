@@ -28,7 +28,7 @@
             <div>
                 <h2>Als Nächstes</h2>
                 <ol id="queue" class="screen_list">
-                    {% for track in state.queue %}<li><strong>{{ track.name }}</strong> <span>{{ track.artist }}</span></li>{% endfor %}
+                    {% for track in state.queue %}<li><strong>{{ track.name }}</strong> <span>{{ track.artist }}</span>{% if track.wished %} <em>Wunsch</em>{% endif %}</li>{% endfor %}
                 </ol>
             </div>
             <div id="wishes-block" {% if not state.wishes %}hidden{% endif %}>

@@ -56,6 +56,8 @@ class Config(object):
     # Guests at a party often share one IP (school WiFi / NAT), so these are generous.
     RATELIMIT_PARTY_VIEW = os.environ.get('RATELIMIT_PARTY_VIEW', '600 per minute')
     RATELIMIT_PARTY_ENQUEUE = os.environ.get('RATELIMIT_PARTY_ENQUEUE', '60 per minute')
+    # cheap change check every page polls (every 10 s, paused in background tabs)
+    RATELIMIT_PARTY_LIVE = os.environ.get('RATELIMIT_PARTY_LIVE', '3000 per minute')
 
     # Login
     # only used on first run, every new database will have this user.

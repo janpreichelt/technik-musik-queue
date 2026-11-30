@@ -80,6 +80,33 @@ g.post(f'/party/{key}/request', data={'id': track(5)['id'], 'csrf_token': t})
 ok(not fake.add_to_queue.called and 'läuft gerade schon' in g.get(f'/party/{key}').text, 'currently playing blocked')
 g.post(f'/party/{key}/request', data={'id': track(1)['id'], 'csrf_token': t})
 ok(fake.add_to_queue.call_count == 1 and 'zur Warteschlange hinzugefügt' in g.get(f'/party/{key}').text, 'direct enqueue')
+# Spotify's queue endpoint often doesn't return queued songs: our own wish must show up anyway
+fresh()
+up = g.get(f'/party/{key}').text
+nxt = up[up.index('Als Nächstes'):]
+ok('Song 1' in nxt and 'Wunsch' in nxt and nxt.index('Song 1') < nxt.index('Song 4'), 'queued wish shown first in upcoming, with badge')
+g.post(f'/party/{key}/request', data={'id': track(1)['id'], 'csrf_token': t})
+ok(fake.add_to_queue.call_count == 1, 'wish already queued (only known to us) blocked as duplicate')
+# wish starts playing -> marked played, disappears from upcoming
+fake.queue.return_value = {'currently_playing': track(1), 'queue': [track(4)]}
+fresh(); up = g.get(f'/party/{key}').text
+with app.app_context(): ok(SongRequest.query.filter_by(track_id=track(1)['id']).first().status == 'played', 'wish marked played once it plays')
+ok('Wunsch' not in up[up.index('Als Nächstes'):], 'played wish gone from upcoming')
+fake.queue.return_value = {'currently_playing': track(5), 'queue': [track(4)]}
+fresh()
+
+# --- live refresh
+fresh(); v1 = g.get(f'/party/{key}/live').get_json()['v']
+fresh(); ok(g.get(f'/party/{key}/live').get_json()['v'] == v1, 'live version stable without changes')
+fake.queue.return_value = {'currently_playing': track(3), 'queue': [track(4)]}
+fresh(); v2 = g.get(f'/party/{key}/live').get_json()['v']
+ok(v2 != v1, 'live version changes when the song changes')
+fake.queue.return_value = {'currently_playing': track(5), 'queue': [track(4)]}
+fresh()
+with g.session_transaction() as sess: sess['_flashes'] = [('info', 'Testflash')]
+part = g.get(f'/party/{key}?partial=1').text
+ok('Testflash' not in part and 'data-live' in part, 'partial fetch does not consume flash messages')
+ok('Testflash' in g.get(f'/party/{key}').text, 'flash still shown on the next real page load')
 
 # --- paused
 settings(active=False)
@@ -105,6 +132,10 @@ with app.app_context(): ok(db.session.get(SongRequest, wid2).status == 'rejected
 ok(o.post(f'/manage/{key}/wish/{wid2}/approve', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign approve -> 404')
 
 # --- voting + auto dj
+# the approved wishes play first, so they can be wished again below
+fake.queue.return_value = {'currently_playing': track(3), 'queue': [track(4)]}
+fresh(); g.get(f'/party/{key}')
+fake.queue.return_value = {'currently_playing': track(5), 'queue': [track(4)]}
 fake.add_to_queue.reset_mock()
 settings(allow_voting=True)
 g.post(f'/party/{key}/request', data={'id': track(1)['id'], 'csrf_token': t})

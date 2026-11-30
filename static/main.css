@@ -689,3 +689,8 @@ select {
         flex-wrap: wrap;
     }
 }
+
+/* live refresh wrappers: invisible for the layout, children take part in the page flex/gap */
+[data-live] {
+    display: contents;
+}

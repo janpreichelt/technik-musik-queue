@@ -1,4 +1,6 @@
 """Public routes: start page, login/logout and everything guests see."""
+import hashlib
+import json
 import re
 import secrets
 import time
@@ -16,7 +18,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from app import app, db, limiter
 from forms import LoginForm
 from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD
-from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_party_spotify, format_track, queue_track)
+from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_party_spotify, format_track, queue_track,
+                             upcoming_tracks)
 
 TRACK_ID_PATTERN = re.compile(r'^[0-9A-Za-z]{22}$')
 PARTY_KEY_PATTERN = re.compile(r'^[A-Z0-9]{%d}$' % PARTY_KEY_LENGTH)
@@ -236,10 +239,12 @@ def party_view(party_key):
                            title=party.display_name,
                            party=party,
                            current_track=state['current'],
-                           queue=state['queue'][:QUEUE_DISPLAY],
+                           queue=upcoming_tracks(party, state, QUEUE_DISPLAY),
                            wishes=wishes_with_votes(party, guest_id) if party.uses_wishlist else [],
                            results=results,
-                           search=search)
+                           search=search,
+                           live_version=live_version(party, state),
+                           live_page=url_for('party_view', party_key=party.party_key, partial=1))
 
 
 def search_tracks(party, search):
@@ -304,7 +309,7 @@ def party_request(party_key):
     if state['current'] and state['current']['id'] == track_id:
         flash('Der Song läuft gerade schon.', 'info')
         return redirect(party_url)
-    if any(upcoming['id'] == track_id for upcoming in state['queue']):
+    if any(upcoming['id'] == track_id for upcoming in upcoming_tracks(party, state, limit=100)):
         flash('Der Song ist schon in der Warteschlange.', 'info')
         return redirect(party_url)
 
@@ -314,6 +319,12 @@ def party_request(party_key):
     if not queue_track(party, track_id):
         flash('Song konnte nicht hinzugefügt werden, bitte versuche es später erneut.', 'error')
         return redirect(party_url)
+
+    # remembered, so it shows up under "Als Nächstes" (see upcoming_tracks)
+    wish = SongRequest(party, track, get_guest_id())
+    wish.mark(SongRequest.QUEUED)
+    db.session.add(wish)
+    db.session.commit()
 
     start_cooldown(party)
     flash('„{}“ wurde zur Warteschlange hinzugefügt.'.format(track['name']), 'success')
@@ -367,6 +378,34 @@ def party_vote(party_key, request_id):
 
 
 # ---------------------------------------------------------------------------
+# live refresh
+# ---------------------------------------------------------------------------
+
+def live_version(party, state=None):
+    """Short fingerprint of everything the live parts of the party/manage page show.
+    Pages poll it and only reload those parts when it changes."""
+    state = state or get_party_state(party)
+    data = [
+        party.active, party.config.allow_voting, party.config.require_approval,
+        state['current']['id'] if state['current'] else None,
+        [track['id'] for track in upcoming_tracks(party, state, QUEUE_DISPLAY)],
+        [(wish.id, votes) for wish, votes in party.pending_requests()] if party.uses_wishlist else [],
+    ]
+    return hashlib.sha1(json.dumps(data).encode()).hexdigest()[:16]
+
+
+@app.route('/party/<party_key>/live')
+@limiter.limit(lambda: app.config['RATELIMIT_PARTY_LIVE'], key_func=party_rate_limit_key)
+def party_live(party_key):
+    party = load_party(party_key)
+    if party is None:
+        return jsonify(error='not found'), 404
+    response = jsonify(v=live_version(party))
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+# ---------------------------------------------------------------------------
 # beamer screen
 # ---------------------------------------------------------------------------
 
@@ -400,6 +439,6 @@ def screen_state(party):
         'active': party.active,
         'connected': state['connected'],
         'current': state['current'],
-        'queue': state['queue'][:5],
+        'queue': upcoming_tracks(party, state, 5),
         'wishes': wishes_with_votes(party)[:5] if party.config.allow_voting else [],
     }

@@ -1,7 +1,7 @@
 import secrets
 import string
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask_login import UserMixin
 from sqlalchemy import func, text
@@ -19,6 +19,7 @@ PARTY_KEY_CHARACTERS = string.ascii_uppercase + string.digits
 PASSWORD_HASH_METHOD = 'pbkdf2:sha256:1000000'
 
 DEFAULT_ENQUEUE_COOLDOWN = 60
+UPCOMING_MAX_AGE_HOURS = 3
 
 
 def id_generator(length=PARTY_KEY_LENGTH, characters=PARTY_KEY_CHARACTERS):
@@ -190,6 +191,31 @@ class Party(db.Model):
                 .order_by(vote_count.desc(), SongRequest.created_at.asc())
                 .all())
 
+    def upcoming_requests(self):
+        """Wishes that went into the Spotify queue and haven't played yet, in queue order.
+
+        Spotify's queue endpoint is unreliable (sometimes only 2 entries, no difference between
+        queued songs and the rest of the playlist), so we keep track of our own wishes.
+        Entries older than a few hours are ignored, e.g. if the host skipped or cleared them.
+        """
+        since = utcnow() - timedelta(hours=UPCOMING_MAX_AGE_HOURS)
+        return (self.requests.filter(SongRequest.status == SongRequest.QUEUED, SongRequest.handled_at >= since)
+                .order_by(SongRequest.handled_at.asc(), SongRequest.id.asc()).all())
+
+    def mark_played(self, current_track_id):
+        """The current track is a queued wish: it and every wish queued before it are done
+        (the Spotify queue is first in, first out). Returns True if something changed."""
+        if not current_track_id:
+            return False
+        playing = (self.requests.filter_by(status=SongRequest.QUEUED, track_id=current_track_id)
+                   .order_by(SongRequest.handled_at.asc()).first())
+        if playing is None:
+            return False
+        for wish in self.requests.filter(SongRequest.status == SongRequest.QUEUED,
+                                         SongRequest.handled_at <= playing.handled_at):
+            wish.mark(SongRequest.PLAYED)
+        return True
+
     def regenerate_key(self):
         self.party_key = unique_party_key()
 
@@ -216,7 +242,8 @@ class PartyConfig(db.Model):
 class SongRequest(db.Model):
     """A song wished by a guest. Only stored for parties that use the wishlist (approval or voting)."""
     PENDING = 'pending'
-    QUEUED = 'queued'
+    QUEUED = 'queued'      # in the Spotify queue, not played yet
+    PLAYED = 'played'      # was seen as the current track (or a later wish played already)
     REJECTED = 'rejected'
 
     id = db.Column(db.Integer, primary_key=True)

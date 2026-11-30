@@ -17,6 +17,11 @@
                 item.append(votes);
             }
             item.append(name, artist);
+            if (!withVotes && track.wished) {
+                var badge = document.createElement('em');
+                badge.textContent = ' Wunsch';
+                item.append(badge);
+            }
             list.append(item);
         });
     }

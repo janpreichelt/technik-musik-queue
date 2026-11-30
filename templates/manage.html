@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
 {% from "_macros.html" import now_playing, track_info, csrf %}
 
+{% block main_attrs %}data-live-version="{{ live_version }}" data-live-check="{{ url_for('party_live', party_key=party.party_key) }}" data-live-page="{{ live_page }}"{% endblock %}
+
 {% block content %}
 
     <a href="{{ url_for('user_view') }}" class="back">← Alle Partys</a>
@@ -24,8 +26,9 @@
         <div class="flash flash_error">Für diese Party ist kein Spotify verbunden. <a href="{{ url_for('user_view') }}#spotify">Spotify-Verbindungen</a></div>
     {% endif %}
 
-    {{ now_playing(state.current) }}
+    <div id="live-now" data-live>{{ now_playing(state.current) }}</div>
 
+    <div id="live-wishes" data-live>
     {% if party.uses_wishlist %}
         <section class="card" id="wishes">
             <h2>Offene Wünsche ({{ wishes|length }})</h2>
@@ -52,6 +55,7 @@
             {% endif %}
         </section>
     {% endif %}
+    </div>
 
     <section class="card">
         <h2>Einstellungen</h2>
@@ -76,11 +80,12 @@
         </form>
     </section>
 
+    <div id="live-upcoming" data-live>
     <section class="card">
         <h2>Als Nächstes</h2>
-        {% if state.queue %}
+        {% if upcoming %}
             <ol class="list">
-                {% for track in state.queue[:10] %}
+                {% for track in upcoming %}
                     <li class="item">{{ track_info(track) }}</li>
                 {% endfor %}
             </ol>
@@ -88,7 +93,9 @@
             <p class="muted">Die Warteschlange ist leer.</p>
         {% endif %}
     </section>
+    </div>
 
+    <div id="live-recent" data-live>
     {% if recent %}
         <section class="card">
             <h2>Zuletzt bearbeitet</h2>
@@ -96,12 +103,13 @@
                 {% for wish in recent %}
                     <li class="item{{ ' item_faded' if wish.status == 'rejected' }}">
                         {{ track_info(wish.as_track()) }}
-                        <span class="muted small">{{ 'eingereiht' if wish.status == 'queued' else 'abgelehnt' }}</span>
+                        <span class="muted small">{{ 'gespielt' if wish.status == 'played' else 'abgelehnt' }}</span>
                     </li>
                 {% endfor %}
             </ul>
         </section>
     {% endif %}
+    </div>
 
     <section class="card">
         <h2>Gefahrenzone</h2>

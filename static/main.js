@@ -1,42 +1,56 @@
-// Small enhancements without inline scripts (blocked by the Content-Security-Policy)
-document.addEventListener('DOMContentLoaded', function () {
-    // select the whole input on focus (party key, search)
-    document.querySelectorAll('[data-select-on-focus]').forEach(function (input) {
-        input.addEventListener('focus', function () {
-            input.select();
-        });
+// Small enhancements without inline scripts (blocked by the Content-Security-Policy).
+// Event delegation on document, so everything also works in parts replaced by the live refresh.
+(function () {
+    // select the whole input on focus (party key, search, copy fields)
+    document.addEventListener('focusin', function (event) {
+        if (event.target.matches && event.target.matches('[data-select-on-focus]')) {
+            event.target.select();
+        }
     });
 
-    // copy buttons (redirect URI, generated passwords)
-    document.querySelectorAll('[data-copy]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            var label = button.textContent;
-            var done = function () {
-                button.textContent = 'Kopiert';
-                setTimeout(function () { button.textContent = label; }, 1500);
-            };
-            // navigator.clipboard only exists on https and 127.0.0.1, fall back to the old way
-            var fallback = function () {
-                var input = button.parentElement.querySelector('input');
-                if (input) {
-                    input.select();
-                    if (document.execCommand('copy')) { done(); }
-                }
-            };
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(button.getAttribute('data-copy')).then(done, fallback);
-            } else {
-                fallback();
-            }
-        });
+    document.addEventListener('click', function (event) {
+        // confirmation for destructive buttons
+        var confirmButton = event.target.closest('[data-confirm]');
+        if (confirmButton && !window.confirm(confirmButton.getAttribute('data-confirm'))) {
+            event.preventDefault();
+            return;
+        }
+
+        // copy buttons (redirect URI, generated passwords)
+        var copyButton = event.target.closest('[data-copy]');
+        if (copyButton) {
+            copy(copyButton);
+        }
     });
 
-    // confirmation for destructive buttons
-    document.querySelectorAll('[data-confirm]').forEach(function (button) {
-        button.addEventListener('click', function (event) {
-            if (!window.confirm(button.getAttribute('data-confirm'))) {
-                event.preventDefault();
+    function copy(button) {
+        var label = button.textContent;
+        var done = function () {
+            button.textContent = 'Kopiert';
+            setTimeout(function () { button.textContent = label; }, 1500);
+        };
+        // navigator.clipboard only exists on https and 127.0.0.1, fall back to the old way
+        var fallback = function () {
+            var input = button.parentElement.querySelector('input');
+            if (input) {
+                input.select();
+                if (document.execCommand('copy')) { done(); }
             }
+        };
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(button.getAttribute('data-copy')).then(done, fallback);
+        } else {
+            fallback();
+        }
+    }
+
+    // prevent double submits (e.g. wishing the same song twice by tapping fast)
+    document.addEventListener('submit', function (event) {
+        if (event.defaultPrevented || (event.target.method || '').toLowerCase() !== 'post') {
+            return;
+        }
+        event.target.querySelectorAll('button[type="submit"]').forEach(function (button) {
+            setTimeout(function () { button.disabled = true; }, 0);
         });
     });
 
@@ -45,12 +59,81 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('button[disabled]').forEach(function (button) { button.disabled = false; });
     });
 
-    // prevent double submits (e.g. wishing the same song twice by tapping fast)
-    document.querySelectorAll('form[method="post"]').forEach(function (form) {
-        form.addEventListener('submit', function () {
-            form.querySelectorAll('button[type="submit"]').forEach(function (button) {
-                setTimeout(function () { button.disabled = true; }, 0);
+    // -----------------------------------------------------------------------
+    // live refresh: when the song changes or wishes/queue change, reload the [data-live] parts.
+    // A tiny version check runs every 10 s; the page itself is only fetched when something changed.
+    // Search results and forms are never touched.
+    // -----------------------------------------------------------------------
+    var POLL_INTERVAL = 10000;
+
+    function startLiveRefresh(root) {
+        var version = root.getAttribute('data-live-version');
+        var checkUrl = root.getAttribute('data-live-check');
+        var pageUrl = root.getAttribute('data-live-page');
+        var timer = null;
+        var busy = false;
+
+        function schedule() {
+            clearTimeout(timer);
+            timer = setTimeout(check, POLL_INTERVAL);
+        }
+
+        function replaceLiveParts(html) {
+            var fresh = new DOMParser().parseFromString(html, 'text/html');
+            document.querySelectorAll('[data-live][id]').forEach(function (part) {
+                var replacement = fresh.getElementById(part.id);
+                if (replacement) {
+                    part.replaceWith(document.importNode(replacement, true));
+                }
             });
+            var freshRoot = fresh.querySelector('[data-live-version]');
+            return freshRoot ? freshRoot.getAttribute('data-live-version') : null;
+        }
+
+        function check() {
+            // background tabs don't poll: saves requests when everyone shares one IP at a party
+            if (document.hidden || busy) {
+                return schedule();
+            }
+            busy = true;
+            fetch(checkUrl, {credentials: 'same-origin', cache: 'no-store'})
+                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (data) {
+                    if (!data || data.v === version) {
+                        return null;
+                    }
+                    return fetch(pageUrl, {credentials: 'same-origin', cache: 'no-store'})
+                        .then(function (response) {
+                            // e.g. redirected because the party was deleted: leave the page as it is
+                            return response.ok && !response.redirected ? response.text() : null;
+                        })
+                        .then(function (html) {
+                            if (html) {
+                                version = replaceLiveParts(html) || data.v;
+                            }
+                        });
+                })
+                .catch(function () { /* network hiccup, try again next round */ })
+                .finally(function () {
+                    busy = false;
+                    schedule();
+                });
+        }
+
+        // coming back to the tab: check right away instead of waiting
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) {
+                clearTimeout(timer);
+                check();
+            }
         });
+        schedule();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var root = document.querySelector('[data-live-version]');
+        if (root) {
+            startLiveRefresh(root);
+        }
     });
-});
+})();

@@ -8,7 +8,7 @@ from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.exceptions import SpotifyException
 from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth, SpotifyOauthError
 
-from app import app
+from app import app, db
 from cache import DbCacheHandler
 
 SPOTIFY_ERRORS = (SpotifyException, SpotifyOauthError, requests.exceptions.RequestException)
@@ -145,6 +145,8 @@ def get_party_state(party):
             data = {}
         state['current'] = format_track(data.get('currently_playing'))
         state['queue'] = [track for track in map(format_track, data.get('queue') or []) if track]
+        if state['current'] and party.mark_played(state['current']['id']):
+            db.session.commit()
 
     _state_cache.set(party.id, state, STATE_CACHE_SECONDS)
     return state
@@ -157,6 +159,21 @@ def invalidate_party_state(party):
 def invalidate_all_party_states():
     """After connection changes: which parties use which connection is not worth tracking here."""
     _state_cache.clear()
+
+
+def upcoming_tracks(party, state, limit):
+    """What plays next: our own queued wishes first (Spotify's queue endpoint often doesn't show them),
+    then what Spotify reports, without duplicates."""
+    wishes = [dict(wish.as_track(), wished=True) for wish in party.upcoming_requests()]
+    seen = {wish['id'] for wish in wishes}
+    if state['current']:
+        seen.add(state['current']['id'])
+    rest = []
+    for track in state['queue']:
+        if track['id'] not in seen:
+            seen.add(track['id'])
+            rest.append(track)
+    return (wishes + rest)[:limit]
 
 
 def queue_track(party, track_id):

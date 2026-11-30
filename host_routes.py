@@ -6,11 +6,12 @@ from flask_login import current_user, login_required
 from spotipy.oauth2 import SpotifyOauthError
 
 from app import app, db
+from routes import live_version
 from forms import PartyForm, NewPartyForm, PasswordForm, SpotifyConnectionForm
 from models import Party, SongRequest, SpotifyConnection, create_party
 from spotify_service import (SPOTIFY_DASHBOARD_URL, SPOTIFY_ERRORS, check_app_credentials, format_track,
                              get_auth_manager, get_party_state, get_spotify, invalidate_all_party_states,
-                             invalidate_party_state, queue_track, server_app_available)
+                             invalidate_party_state, queue_track, server_app_available, upcoming_tracks)
 
 OAUTH_STATE_SESSION_KEY = 'spotify_oauth_state'
 
@@ -249,10 +250,13 @@ def party_manage(party_key):
     form.spotify_connection.data = party.spotify_connection_id or 0
     state = get_party_state(party)
 
-    recent = (party.requests.filter(SongRequest.status != SongRequest.PENDING)
+    recent = (party.requests.filter(SongRequest.status.in_([SongRequest.REJECTED, SongRequest.PLAYED]))
               .order_by(SongRequest.handled_at.desc()).limit(10).all())
     return render_template('manage.html', title=party.display_name, party=party, form=form,
-                           state=state, wishes=party.pending_requests(), recent=recent)
+                           state=state, upcoming=upcoming_tracks(party, state, 10),
+                           wishes=party.pending_requests(), recent=recent,
+                           live_version=live_version(party, state),
+                           live_page=url_for('party_manage', party_key=party.party_key, partial=1))
 
 
 @app.route('/manage/<party_key>/settings', methods=['POST'])

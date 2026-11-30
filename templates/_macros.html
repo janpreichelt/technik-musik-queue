@@ -23,7 +23,7 @@
         <span class="cover cover_empty"></span>
     {% endif %}
     <span class="track_text">
-        <span class="track_name">{{ track['name'] }}{% if track['explicit'] %} <span class="badge" title="Explicit">E</span>{% endif %}</span>
+        <span class="track_name">{{ track['name'] }}{% if track['explicit'] %} <span class="badge" title="Explicit">E</span>{% endif %}{% if track['wished'] %} <span class="badge badge_green">Wunsch</span>{% endif %}</span>
         <span class="track_artist">{{ track['artist'] }}</span>
     </span>
 {% endmacro %}

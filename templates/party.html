@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import now_playing, track_info, csrf %}
 
+{% block main_attrs %}data-live-version="{{ live_version }}" data-live-check="{{ url_for('party_live', party_key=party.party_key) }}" data-live-page="{{ live_page }}"{% endblock %}
+
 {% block content %}
 
-    {{ now_playing(current_track) }}
+    <div id="live-now" data-live>{{ now_playing(current_track) }}</div>
 
     {% if party.active %}
         <form method="get" action="{{ url_for('party_view', party_key=party.party_key) }}" class="search">
@@ -39,6 +41,7 @@
         </section>
     {% endif %}
 
+    <div id="live-wishes" data-live>
     {% if party.uses_wishlist %}
         <section class="card" id="wishes">
             <h2>Wunschliste</h2>
@@ -69,7 +72,9 @@
             {% endif %}
         </section>
     {% endif %}
+    </div>
 
+    <div id="live-upcoming" data-live>
     <section class="card">
         <h2>Als Nächstes</h2>
         {% if queue %}
@@ -82,5 +87,6 @@
             <p class="muted">Die Warteschlange ist leer.</p>
         {% endif %}
     </section>
+    </div>
 
 {% endblock %}
