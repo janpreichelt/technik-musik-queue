@@ -96,10 +96,24 @@
         var interval = parseInt(root.getAttribute('data-live-interval'), 10) || DEFAULT_INTERVAL;
         var timer = null;
         var busy = false;
+        var stopped = false;
+        var backoff = 1;
 
         function schedule() {
             clearTimeout(timer);
-            timer = setTimeout(check, interval);
+            if (!stopped) {
+                timer = setTimeout(check, interval * backoff);
+            }
+        }
+
+        function stop(message) {
+            // party deleted or key regenerated: keep polling would count as guessing keys
+            // against the IP everyone at the venue shares
+            stopped = true;
+            var notice = document.createElement('div');
+            notice.className = 'flash flash_error';
+            notice.textContent = message;
+            root.prepend(notice);
         }
 
         function replaceLiveParts(html) {
@@ -124,9 +138,19 @@
             if (document.hidden || busy) {
                 return schedule();
             }
+            if (stopped) {
+                return;
+            }
             busy = true;
             fetch(checkUrl, {credentials: 'same-origin', cache: 'no-store'})
-                .then(function (response) { return response.ok ? response.json() : null; })
+                .then(function (response) {
+                    if (response.status === 404) {
+                        stop('Diese Party gibt es nicht mehr (Schlüssel geändert oder gelöscht).');
+                        return null;
+                    }
+                    backoff = response.status === 429 ? Math.min(backoff * 2, 15) : 1;
+                    return response.ok ? response.json() : null;
+                })
                 .then(function (data) {
                     if (!data || data.v === version) {
                         return null;

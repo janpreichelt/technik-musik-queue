@@ -12,8 +12,8 @@ RUN apk add --no-cache --virtual .build-deps gcc musl-dev mariadb-connector-c-de
 
 COPY . /app
 
-# do not run as root
-RUN adduser -D -H -s /sbin/nologin app
+# do not run as root (with a home directory: gunicorn puts its control socket there)
+RUN adduser -D -s /sbin/nologin app
 USER app
 
 EXPOSE 5000

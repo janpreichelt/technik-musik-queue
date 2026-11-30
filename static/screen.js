@@ -58,12 +58,33 @@
         document.getElementById('wishes-block').hidden = state.wishes.length === 0;
     }
 
-    function poll(url) {
+    function poll(url, delay) {
+        var next = pollInterval;
         fetch(url, {credentials: 'same-origin', cache: 'no-store'})
-            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (response) {
+                if (response.status === 404) {
+                    // party deleted or key regenerated: stop, otherwise every request counts
+                    // as a guessed key against the IP of the whole venue
+                    next = null;
+                    document.getElementById('now-name').textContent = 'Party nicht gefunden';
+                    document.getElementById('now-artist').textContent =
+                        'Schlüssel geändert oder Party gelöscht. Bitte die Beamer-Ansicht neu öffnen.';
+                    document.getElementById('now-cover').hidden = true;
+                    return null;
+                }
+                if (response.status === 429) {
+                    next = Math.min((delay || pollInterval) * 2, 60000); // back off
+                    return null;
+                }
+                return response.ok ? response.json() : null;
+            })
             .then(function (state) { if (state) { render(state); } })
             .catch(function () { /* network hiccup, try again next round */ })
-            .finally(function () { setTimeout(function () { poll(url); }, pollInterval); });
+            .finally(function () {
+                if (next !== null) {
+                    setTimeout(function () { poll(url, next); }, next);
+                }
+            });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
