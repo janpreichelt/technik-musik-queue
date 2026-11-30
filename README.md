@@ -53,6 +53,10 @@ DATABASE_ROOT_PASSWORD=change-me
 
 # AUTO_DJ_ENABLED=true
 
+# live updates: check interval of the pages and Spotify cache, in seconds (defaults 4 and 3)
+# LIVE_POLL_SECONDS=4
+# STATE_CACHE_SECONDS=3
+
 # country for search results (only tracks playable there), default DE
 # SPOTIFY_MARKET=DE
 ```

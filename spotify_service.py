@@ -14,8 +14,8 @@ from cache import DbCacheHandler
 SPOTIFY_ERRORS = (SpotifyException, SpotifyOauthError, requests.exceptions.RequestException)
 
 # Guests, the host and the beamer screen all poll the same data. Caching it for a few seconds
-# keeps us far away from Spotify's rate limits, even with a hundred phones at a party.
-STATE_CACHE_SECONDS = 5
+# (STATE_CACHE_SECONDS in the config) keeps us far away from Spotify's rate limits,
+# even with a hundred phones at a party.
 
 
 SPOTIFY_DASHBOARD_URL = 'https://developer.spotify.com/dashboard'
@@ -148,7 +148,7 @@ def get_party_state(party):
         if state['current'] and party.mark_played(state['current']):
             db.session.commit()
 
-    _state_cache.set(party.id, state, STATE_CACHE_SECONDS)
+    _state_cache.set(party.id, state, app.config['STATE_CACHE_SECONDS'])
     return state
 
 

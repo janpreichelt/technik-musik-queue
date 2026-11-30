@@ -41,6 +41,12 @@ class Config(object):
     # Only set this if a proxy is actually in front, otherwise clients can spoof their IP.
     TRUSTED_PROXIES = _env_int('TRUSTED_PROXIES', 0)
 
+    # Live updates: how often pages check for changes, and how long Spotify data is cached.
+    # Worst case until a song change shows up: poll + cache. Spotify gets at most one request
+    # per party per cache period, no matter how many phones are watching.
+    LIVE_POLL_SECONDS = max(2, _env_int('LIVE_POLL_SECONDS', 4))
+    STATE_CACHE_SECONDS = max(1, _env_int('STATE_CACHE_SECONDS', 3))
+
     # Public address guests use, e.g. https://musik.example.de. Used for the QR code.
     # If empty, the address of the current request is used.
     PUBLIC_URL = os.environ.get('PUBLIC_URL', '')
@@ -56,8 +62,8 @@ class Config(object):
     # Guests at a party often share one IP (school WiFi / NAT), so these are generous.
     RATELIMIT_PARTY_VIEW = os.environ.get('RATELIMIT_PARTY_VIEW', '600 per minute')
     RATELIMIT_PARTY_ENQUEUE = os.environ.get('RATELIMIT_PARTY_ENQUEUE', '60 per minute')
-    # cheap change check every page polls (every 10 s, paused in background tabs)
-    RATELIMIT_PARTY_LIVE = os.environ.get('RATELIMIT_PARTY_LIVE', '3000 per minute')
+    # cheap change check every page polls (LIVE_POLL_SECONDS, paused in background tabs)
+    RATELIMIT_PARTY_LIVE = os.environ.get('RATELIMIT_PARTY_LIVE', '3000 per minute')  # ~200 phones at 4 s
 
     # Login
     # only used on first run, every new database will have this user.

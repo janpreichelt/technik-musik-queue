@@ -1,6 +1,6 @@
 // Beamer screen: polls the party state and updates the page. Only textContent is used, never innerHTML.
 (function () {
-    var POLL_INTERVAL = 5000;
+    var pollInterval = 4000;
 
     function fillList(list, tracks, withVotes) {
         list.replaceChildren();
@@ -63,13 +63,15 @@
             .then(function (response) { return response.ok ? response.json() : null; })
             .then(function (state) { if (state) { render(state); } })
             .catch(function () { /* network hiccup, try again next round */ })
-            .finally(function () { setTimeout(function () { poll(url); }, POLL_INTERVAL); });
+            .finally(function () { setTimeout(function () { poll(url); }, pollInterval); });
     }
 
     document.addEventListener('DOMContentLoaded', function () {
         var layout = document.querySelector('[data-state-url]');
+        var page = document.querySelector('[data-live-interval]');
+        pollInterval = (page && parseInt(page.getAttribute('data-live-interval'), 10)) || pollInterval;
         if (layout) {
-            setTimeout(function () { poll(layout.getAttribute('data-state-url')); }, POLL_INTERVAL);
+            setTimeout(function () { poll(layout.getAttribute('data-state-url')); }, pollInterval);
         }
     });
 })();

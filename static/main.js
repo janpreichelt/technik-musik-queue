@@ -61,21 +61,23 @@
 
     // -----------------------------------------------------------------------
     // live refresh: when the song changes or wishes/queue change, reload the [data-live] parts.
-    // A tiny version check runs every 10 s; the page itself is only fetched when something changed.
+    // A tiny version check runs every few seconds (LIVE_POLL_SECONDS); the page itself is only fetched
+    // when something changed.
     // Search results and forms are never touched.
     // -----------------------------------------------------------------------
-    var POLL_INTERVAL = 10000;
+    var DEFAULT_INTERVAL = 4000;
 
     function startLiveRefresh(root) {
         var version = root.getAttribute('data-live-version');
         var checkUrl = root.getAttribute('data-live-check');
         var pageUrl = root.getAttribute('data-live-page');
+        var interval = parseInt(root.getAttribute('data-live-interval'), 10) || DEFAULT_INTERVAL;
         var timer = null;
         var busy = false;
 
         function schedule() {
             clearTimeout(timer);
-            timer = setTimeout(check, POLL_INTERVAL);
+            timer = setTimeout(check, interval);
         }
 
         function replaceLiveParts(html) {
