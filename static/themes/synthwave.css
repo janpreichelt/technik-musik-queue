@@ -32,10 +32,11 @@ body.theme-synthwave {
     --bg: #14002e;
     --card: rgba(20, 0, 46, 0.72);
     --card-hover: rgba(54, 249, 246, 0.08);
+    --skeleton: rgba(255, 43, 214, 0.18);
     --text: #ffd9f5;
     --muted: #c79be8;
     --danger: #ff5f7a;
-    --radius: 0;
+    --radius: 0px;
     --shadow: none;
     font-family: "Rajdhani", system-ui, sans-serif;
     font-weight: 500;
@@ -208,6 +209,11 @@ body.theme-synthwave::before {
 .theme-synthwave .form_section { border-top-color: rgba(54, 249, 246, 0.35); }
 .theme-synthwave .guide summary { color: var(--text); }
 .theme-synthwave .footer { background: linear-gradient(transparent, #14002e 40%); }
+
+/* toasts */
+.theme-synthwave .toast { background: #14002e; border: 2px solid var(--cyan); box-shadow: 0 0 18px rgba(54, 249, 246, 0.4); }
+.theme-synthwave .toast_error { border-color: var(--danger); box-shadow: 0 0 18px rgba(255, 95, 122, 0.4); }
+.theme-synthwave .toast_action { color: var(--pink); text-transform: uppercase; letter-spacing: 0.08em; }
 
 /* beamer view */
 .theme-synthwave .screen_now {

@@ -17,6 +17,20 @@
 - Access log without IP address, referrer and user agent; Docker logs rotated; rate limit breaches
   are no longer logged with the IP
 
+### UX
+- Votes change instantly and roll back with a message if the request fails (explicit `want`
+  parameter, so a retry can't flip a vote twice)
+- Deleting a party, rejecting a wish and removing a queued wish happen right away with a
+  "Rückgängig" toast instead of a confirm dialog; deleted parties are purged after 10 minutes
+- Placeholder rows when a search takes longer than 300 ms
+- Pages update right away when the window gets focus again or the network comes back (beamer too)
+- Same-site links are prerendered on hover (Speculation Rules, Chromium), short view transitions
+  between pages; both respect reduced motion where it matters
+- Forms that create something (wish, party, Spotify connection) carry an idempotency key, a
+  resent form doesn't create a second record
+- Tap targets at least 44 × 44 px, safe-area insets for notch and home indicator, tabular numbers
+  for counters, balanced headings, continuous (squircle) corners in Chromium
+
 ### Fixed
 - The first Spotify connection of a user is now marked as default right away
 

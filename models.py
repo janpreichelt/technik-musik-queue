@@ -159,6 +159,8 @@ class Party(db.Model):
     active = db.Column(db.Boolean, nullable=False, default=True)
     theme = db.Column(db.String(32), nullable=False, default=DEFAULT_THEME)
     created_at = db.Column(db.DateTime, default=utcnow)
+    # set when the host deletes the party: hidden right away, purged a few minutes later (undo window)
+    deleted_at = db.Column(db.DateTime, nullable=True)
     config = db.relationship('PartyConfig', backref='party', uselist=False, cascade='all, delete-orphan')
     requests = db.relationship('SongRequest', back_populates='party', cascade='all, delete-orphan',
                                lazy='dynamic')
@@ -373,6 +375,7 @@ _ADDED_COLUMNS = {
         'spotify_connection_id': 'INTEGER NULL',
         'name': 'VARCHAR(64)',
         'active': 'BOOLEAN NOT NULL DEFAULT 1',
+        'deleted_at': 'DATETIME NULL',
     },
     'song_request': {
         'duration_ms': 'INTEGER NULL',

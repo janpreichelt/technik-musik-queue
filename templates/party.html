@@ -22,8 +22,31 @@
         <button type="submit" class="btn">Suchen</button>
     </form>
 
+    {# Placeholder rows while a search takes longer than 300 ms (main.js). Same classes as the real
+       result rows below, so nothing moves when they arrive. #}
+    {% if party.active %}
+    <template id="search-skeleton">
+        <section class="card search_results" aria-busy="true" aria-label="Suchergebnisse werden geladen">
+            <h2>Suchergebnisse</h2>
+            <ul class="list">
+                {% for width in [70, 55, 80, 60, 65] %}
+                    <li class="item item_button skeleton" aria-hidden="true">
+                        <span class="item_main">
+                            <span class="cover cover_empty"></span>
+                            <span class="track_text">
+                                <span class="track_name"><span class="skeleton_line skeleton_w{{ width }}"></span></span>
+                                <span class="track_artist"><span class="skeleton_line skeleton_short"></span></span>
+                            </span>
+                        </span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    </template>
+    {% endif %}
+
     {% if results is not none %}
-        <section class="card" data-hide-when-paused>
+        <section class="card search_results" data-hide-when-paused>
             <h2>Suchergebnisse</h2>
             {% if results %}
                 <ul class="list">
@@ -31,6 +54,7 @@
                         <li>
                             <form method="post" action="{{ url_for('party_request', party_key=party.party_key) }}" class="item item_button">
                                 {{ csrf() }}
+                                {{ idempotency_field() }}
                                 <input type="hidden" value="{{ track['id'] }}" name="id">
                                 <button type="submit" class="item_main">
                                     {{ track_info(track) }}
@@ -61,11 +85,11 @@
                         <li class="item">
                             {{ track_info(wish) }}
                             {% if party.config.allow_voting %}
-                                <form method="post" action="{{ url_for('party_vote', party_key=party.party_key, request_id=wish['request_id']) }}">
+                                <form method="post" action="{{ url_for('party_vote', party_key=party.party_key, request_id=wish['request_id']) }}" data-optimistic-vote>
                                     {{ csrf() }}
-                                    <button type="submit" class="vote{{ ' voted' if wish['voted'] }}"
+                                    <button type="submit" class="vote{{ ' voted' if wish['voted'] }}" aria-pressed="{{ 'true' if wish['voted'] else 'false' }}"
                                             title="{{ 'Stimme zurücknehmen' if wish['voted'] else 'Dafür stimmen' }}">
-                                        ▲ {{ wish['votes'] }}
+                                        ▲ <span class="vote_number">{{ wish['votes'] }}</span>
                                     </button>
                                 </form>
                             {% endif %}

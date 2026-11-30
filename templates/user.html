@@ -40,6 +40,7 @@
 
         <form method="post" action="{{ url_for('party_new') }}" class="inline_form">
             {{ new_party_form.hidden_tag() }}
+            {{ idempotency_field() }}
             {{ new_party_form.name(placeholder="Name der neuen Party", maxlength=64, enterkeyhint="go") }}
             <button type="submit" class="btn">Party anlegen</button>
         </form>
@@ -102,6 +103,7 @@
 
             <form method="post" action="{{ url_for('spotify_new') }}" class="form">
                 {{ connection_form.hidden_tag() }}
+                {{ idempotency_field() }}
                 <label>{{ connection_form.name.label.text }}
                     {{ connection_form.name(maxlength=64, placeholder="z.B. Jans Spotify") }}</label>
                 <label>{{ connection_form.client_id.label.text }}
@@ -119,7 +121,7 @@
     <section class="card">
         <h2>Konto</h2>
         {% if current_user.is_admin %}
-            <p><a href="{{ url_for('admin_users') }}">Benutzer verwalten →</a></p>
+            <p><a class="standalone_link" href="{{ url_for('admin_users') }}">Benutzer verwalten →</a></p>
         {% endif %}
         <form method="post" action="{{ url_for('change_theme') }}" class="inline_form">
             {{ theme_form.hidden_tag() }}

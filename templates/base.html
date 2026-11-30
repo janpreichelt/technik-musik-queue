@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="{{ theme_colors[page_theme] }}">
     <title>{{ title }}</title>
     <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
@@ -24,6 +24,18 @@
     {% endwith %}
     {% endif %}
     {% block content %}{% endblock %}
+    {% if not request.args.get('partial') %}
+    {% set undo = undo_toast() %}
+    {% if undo %}
+    <div class="toast" role="status" data-undo-toast>
+        <span>{{ undo.message }}</span>
+        <form method="post" action="{{ url_for('undo') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="toast_action">Rückgängig</button>
+        </form>
+    </div>
+    {% endif %}
+    {% endif %}
     {% block legal %}
     <nav class="legal_links" aria-label="Rechtliches">
         <a href="{{ privacy_link }}">Datenschutz</a>

@@ -2,7 +2,7 @@
 import os, re, sys, tempfile, logging
 from unittest import mock
 DB_PATH = os.path.join(tempfile.mkdtemp(), 'test.db')
-os.environ.update(DATABASE_URL='sqlite:///' + DB_PATH + '', SECRET_KEY='x'*64, AUTO_DJ_ENABLED='false', DATA_RETENTION_DAYS='0',
+os.environ.update(DATABASE_URL='sqlite:///' + DB_PATH + '', SECRET_KEY='x'*64, AUTO_DJ_ENABLED='false', DATA_RETENTION_DAYS='0', MAINTENANCE_ENABLED='false',
                   COVER_CACHE_DIR=os.path.join(os.path.dirname(DB_PATH), 'covers'), ADMIN_PASSWORD='adminpass123', RATELIMIT_LOGIN='100 per minute')
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import app, db
@@ -117,6 +117,16 @@ with app.app_context():
 ok(o.post(f'/manage/{key}/wish/{new_id}/remove', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign remove -> 404')
 host.post(f'/manage/{key}/wish/{new_id}/remove', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
 with app.app_context(): ok(db.session.get(SongRequest, new_id).status == 'played', 'host removes queued wish from list')
+with app.app_context(): handled_before = db.session.get(SongRequest, new_id).handled_at
+mh = host.get(f'/manage/{key}').text
+ok('data-undo-toast' in mh and 'entfernt.' in mh, 'removing a queued wish offers undo')
+ok(o.post('/undo', data={'csrf_token': csrf(o.get('/user').text)}, follow_redirects=True).status_code == 200, 'other user cannot use the undo')
+with app.app_context(): ok(db.session.get(SongRequest, new_id).status == 'played', 'other user undo changed nothing')
+host.post('/undo', data={'csrf_token': csrf(mh)})
+with app.app_context():
+    w_ = db.session.get(SongRequest, new_id)
+    ok(w_.status == 'queued', 'undo puts the wish back into "Als Nächstes"')
+host.post(f'/manage/{key}/wish/{new_id}/remove', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
 ok(host.post(f'/manage/{key}/wish/{new_id}/approve', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)}).status_code == 404, 'approve only for pending wishes')
 fake.queue.return_value = {'currently_playing': track(5), 'queue': [track(4)]}
 fresh()
@@ -171,6 +181,9 @@ g.post(f'/party/{key}/request', data={'id': track(1)['id'], 'csrf_token': t})
 with app.app_context(): wid2 = SongRequest.query.filter_by(track_id=track(1)['id'], status='pending').first().id
 host.post(f'/manage/{key}/wish/{wid2}/reject', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
 with app.app_context(): ok(db.session.get(SongRequest, wid2).status == 'rejected', 'reject wish')
+host.post('/undo', data={'csrf_token': csrf(host.get('/user').text)})
+with app.app_context(): ok(db.session.get(SongRequest, wid2).status == 'pending', 'undo reject brings the wish back')
+host.post(f'/manage/{key}/wish/{wid2}/reject', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
 ok(o.post(f'/manage/{key}/wish/{wid2}/approve', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign approve -> 404')
 
 # --- voting + auto dj
@@ -213,8 +226,25 @@ ok(g.get('/party/ZZZZZZ/state.json').status_code == 404, 'unknown state.json -> 
 host.post(f'/manage/{key}/key', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
 with app.app_context(): newkey = Party.query.filter_by(name='Abifeier').first().party_key
 ok(newkey != key and g.get(f'/party/{key}').status_code == 302, 'regenerate key, old key dead')
+manage_html = host.get(f'/manage/{newkey}').text
+ok('wirklich löschen' not in manage_html, 'party delete has no confirm dialog any more')
+r = host.post(f'/manage/{newkey}/delete', data={'csrf_token': csrf(manage_html)})
+dash = host.get('/user').text
+ok(r.headers['Location'] == '/user' and 'data-undo-toast' in dash and '„Abifeier“ gelöscht.' in dash and 'role="status"' in dash,
+   'deleting a party shows an undo toast')
+ok('data-undo-toast' not in host.get('/user').text, 'undo toast shows only once')
+ok(g.get(f'/party/{newkey}').status_code == 302 and host.get(f'/manage/{newkey}').status_code == 404
+   and f'/manage/{newkey}"' not in dash, 'deleted party is gone for guests, host and dashboard')
+r = host.post('/undo', data={'csrf_token': csrf(dash)})
+ok(r.headers['Location'] == '/user' and host.get(f'/manage/{newkey}').status_code == 200, 'undo brings the party back')
+ok('nicht mehr rückgängig' in host.post('/undo', data={'csrf_token': csrf(dash)}, follow_redirects=True).text, 'undo works only once')
 host.post(f'/manage/{newkey}/delete', data={'csrf_token': csrf(host.get(f'/manage/{newkey}').text)})
+import maintenance
+from datetime import timedelta
+from models import utcnow
 with app.app_context():
+    ok(maintenance.purge_deleted_parties() == 0 and Party.query.filter_by(name='Abifeier').first() is not None, 'purge waits for the undo window')
+    ok(maintenance.purge_deleted_parties(now=utcnow() + timedelta(minutes=11)) == 1, 'purge after the undo window')
     ok(Party.query.filter_by(name='Abifeier').first() is None and SongRequest.query.count() == 0 and Vote.query.count() == 0, 'delete party cascades wishes and votes')
 
 # --- password change
@@ -350,6 +380,52 @@ host.post(f'/manage/{tkey}/settings', data={'party-enqueue_cooldown': '0', 'part
 gp = g.get(f'/party/{tkey}').text
 ok('themes/synthwave.css' in gp and 'theme-synthwave' in gp and '#14002e' in gp, 'synthwave theme served')
 ok(g.get('/static/fonts/Monoton-Regular.woff2').status_code == 200, 'synthwave font served')
+
+# --- optimistic votes: explicit state + JSON ---
+fresh()
+with app.app_context():
+    p = Party.query.filter_by(party_key=tkey).first()
+    p.config.allow_voting = True; p.config.require_approval = False; p.active = True
+    vw = SongRequest(p, track(2), 'someoneelse'); db.session.add(vw); db.session.commit(); vwid = vw.id
+vtok = csrf(g.get(f'/party/{tkey}').text)
+J = {'Accept': 'application/json'}
+r = g.post(f'/party/{tkey}/vote/{vwid}', data={'csrf_token': vtok, 'want': 'on'}, headers=J)
+ok(r.status_code == 200 and r.get_json() == {'voted': True, 'votes': 1}, 'JSON vote on')
+r = g.post(f'/party/{tkey}/vote/{vwid}', data={'csrf_token': vtok, 'want': 'on'}, headers=J)
+ok(r.get_json() == {'voted': True, 'votes': 1}, 'retried vote with want=on does not flip it')
+r = g.post(f'/party/{tkey}/vote/{vwid}', data={'csrf_token': vtok, 'want': 'off'}, headers=J)
+ok(r.get_json() == {'voted': False, 'votes': 0}, 'JSON vote off')
+r = g.post(f'/party/{tkey}/vote/{vwid}', data={'csrf_token': vtok})
+ok(r.status_code == 302, 'plain form vote still redirects (no JS)')
+with app.app_context(): ok(Vote.query.filter_by(request_id=vwid).count() == 1, 'plain form vote toggles')
+r = g.post(f'/party/{tkey}/vote/999999', data={'csrf_token': vtok, 'want': 'on'}, headers=J)
+ok(r.status_code == 409 and 'nicht mehr' in r.get_json()['error'], 'JSON vote on a gone wish gives an error to roll back')
+ok('data-optimistic-vote' in g.get(f'/party/{tkey}').text, 'vote forms are marked for the optimistic script')
+
+# --- idempotency keys ---
+import uuid as _uuid
+ik = str(_uuid.uuid4())
+dtok = csrf(host.get('/user').text)
+with app.app_context(): before = Party.query.count()
+r1 = host.post('/party/new', data={'new-name': 'Retry-Party', 'new-csrf_token': dtok, 'csrf_token': dtok, 'idempotency_key': ik})
+r2 = host.post('/party/new', data={'new-name': 'Retry-Party', 'new-csrf_token': dtok, 'csrf_token': dtok, 'idempotency_key': ik})
+with app.app_context(): after = Party.query.count()
+ok(after == before + 1 and r1.headers['Location'] == r2.headers['Location'], 'retried "Party anlegen" with the same key creates one party')
+r3 = host.post('/party/new', data={'new-name': 'Retry-Party', 'new-csrf_token': dtok, 'csrf_token': dtok, 'idempotency_key': str(_uuid.uuid4())})
+with app.app_context(): ok(Party.query.count() == before + 2, 'a new key creates a new party')
+ok(o.post('/party/new', data={'new-name': 'X', 'new-csrf_token': csrf(o.get('/user').text), 'csrf_token': csrf(o.get('/user').text), 'idempotency_key': ik}).headers['Location'] != r1.headers['Location'],
+   'keys are per user')
+pv = g.get(f'/party/{tkey}?search=song').text
+ok(pv.count('name="idempotency_key"') >= 1, 'wish forms carry an idempotency key')
+g2 = app.test_client(); g2.get(f'/party/{tkey}'); wtok = csrf(g2.get(f'/party/{tkey}').text)
+wk = str(_uuid.uuid4())
+fresh()
+with app.app_context(): n_before = SongRequest.query.count(); v_before = Vote.query.count()
+w1 = g2.post(f'/party/{tkey}/request', data={'id': track(4)['id'], 'csrf_token': wtok, 'idempotency_key': wk})
+w2 = g2.post(f'/party/{tkey}/request', data={'id': track(4)['id'], 'csrf_token': wtok, 'idempotency_key': wk})
+with app.app_context(): n_after = SongRequest.query.count(); v_after = Vote.query.count()
+ok(w1.status_code == 302 and w1.headers['Location'] == w2.headers['Location'] and n_after - n_before <= 1 and v_after - v_before <= 1,
+   'retried wish with the same key neither creates a second wish nor an extra vote')
 
 # --- privacy: cover proxy ---
 COVER_ID = 'ab67616d0000b273' + 'c' * 24

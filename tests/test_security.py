@@ -2,7 +2,7 @@
 import os, re, sys, tempfile, time
 from unittest import mock
 DB_PATH = os.path.join(tempfile.mkdtemp(), 'test.db')
-os.environ.update(AUTO_DJ_ENABLED='false', DATA_RETENTION_DAYS='0', DATABASE_URL='sqlite:///' + DB_PATH + '', SECRET_KEY='x'*64, RATELIMIT_LOGIN='5 per minute')
+os.environ.update(AUTO_DJ_ENABLED='false', DATA_RETENTION_DAYS='0', MAINTENANCE_ENABLED='false', DATABASE_URL='sqlite:///' + DB_PATH + '', SECRET_KEY='x'*64, RATELIMIT_LOGIN='5 per minute')
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import logging
 logs=[]

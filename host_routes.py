@@ -1,14 +1,17 @@
 """Routes for logged-in hosts: dashboard, Spotify connection, party management."""
 import secrets
+import time
+from datetime import datetime
 
 from flask import render_template, url_for, request, redirect, flash, session, abort, g
 from flask_login import current_user, login_required
 from spotipy.oauth2 import SpotifyOauthError
 
 from app import app, db
+from idempotency import idempotent
 from routes import live_version
 from forms import PartyForm, NewPartyForm, PasswordForm, SpotifyConnectionForm, ThemeForm
-from models import Party, SongRequest, SpotifyConnection, create_party
+from models import Party, SongRequest, SpotifyConnection, create_party, utcnow
 from spotify_service import (SPOTIFY_DASHBOARD_URL, SPOTIFY_ERRORS, check_app_credentials, format_track,
                              get_auth_manager, get_party_state, get_spotify, invalidate_all_party_states,
                              invalidate_party_state, queue_track, server_app_available, upcoming_tracks)
@@ -17,10 +20,65 @@ OAUTH_STATE_SESSION_KEY = 'spotify_oauth_state'
 
 
 def own_party_or_404(party_key):
-    party = Party.query.filter_by(party_key=party_key, owner_id=current_user.id).first()
+    party = Party.query.filter_by(party_key=party_key, owner_id=current_user.id, deleted_at=None).first()
     if party is None:
         abort(404)
     return party
+
+
+# ---------------------------------------------------------------------------
+# undo: reversible actions happen right away and show an "Rückgängig" toast (no confirm dialog).
+# What to undo is kept in the session, not in the form, so a request can only undo the
+# user's own last action.
+# ---------------------------------------------------------------------------
+UNDO_SESSION_KEY = 'undo'
+UNDO_SECONDS = 300  # deleted parties are purged after PARTY_PURGE_MINUTES, which is longer
+
+
+def remember_undo(message, **data):
+    session[UNDO_SESSION_KEY] = dict(data, message=message, user_id=current_user.id,
+                                     expires=time.time() + UNDO_SECONDS)
+    session['undo_show'] = True
+
+
+@app.context_processor
+def undo_helpers():
+    def undo_toast():
+        # shown once, on the next full page (live refresh requests don't call this)
+        if session.pop('undo_show', None):
+            undo = session.get(UNDO_SESSION_KEY)
+            if undo and current_user.is_authenticated and undo.get('user_id') == current_user.id:
+                return undo
+        return None
+    return {'undo_toast': undo_toast}
+
+
+@app.route('/undo', methods=['POST'])
+@login_required
+def undo():
+    data = session.pop(UNDO_SESSION_KEY, None)
+    if not data or data.get('user_id') != current_user.id or data.get('expires', 0) < time.time():
+        flash('Das lässt sich nicht mehr rückgängig machen.', 'error')
+        return redirect(url_for('user_view'))
+
+    party = Party.query.filter_by(id=data.get('party_id'), owner_id=current_user.id).first()
+    if party is None:
+        flash('Das lässt sich nicht mehr rückgängig machen.', 'error')
+        return redirect(url_for('user_view'))
+
+    if data['kind'] == 'party':
+        party.deleted_at = None
+        db.session.commit()
+        flash('„{}“ ist wieder da.'.format(party.display_name), 'success')
+        return redirect(url_for('user_view'))
+
+    wish = party.requests.filter_by(id=data.get('request_id')).first()
+    if party.deleted_at is None and wish is not None and wish.status == data.get('done_status'):
+        wish.status = data['status']
+        wish.handled_at = datetime.fromisoformat(data['handled_at']) if data.get('handled_at') else None
+        db.session.commit()
+        invalidate_party_state(party)
+    return redirect(manage_url(party) + data.get('anchor', ''))
 
 
 def manage_url(party):
@@ -58,7 +116,7 @@ def user_view():
                            connections=current_user.spotify_connections,
                            default_connection=connection,
                            current_track=current_track,
-                           parties=current_user.parties,
+                           parties=[party for party in current_user.parties if party.deleted_at is None],
                            new_party_form=NewPartyForm(prefix='new'),
                            connection_form=SpotifyConnectionForm(prefix='sp'),
                            password_form=PasswordForm(prefix='pw'),
@@ -81,6 +139,7 @@ def own_connection_or_404(connection_id):
 
 @app.route('/spotify/new', methods=['POST'])
 @login_required
+@idempotent
 def spotify_new():
     form = SpotifyConnectionForm(prefix='sp')
     if not form.validate_on_submit():
@@ -243,6 +302,7 @@ def change_password():
 
 @app.route('/party/new', methods=['POST'])
 @login_required
+@idempotent
 def party_new():
     form = NewPartyForm(prefix='new')
     if not form.validate_on_submit():
@@ -326,16 +386,18 @@ def party_wish_action(party_key, request_id, action):
     if wish is None or action not in allowed.get(wish.status, ()):
         abort(404)
 
-    if action == 'remove':
-        # e.g. skipped or removed in Spotify: only takes it off our "Als Nächstes" list
-        wish.mark(SongRequest.PLAYED)
+    if action in ('remove', 'reject'):
+        # remove: e.g. skipped or removed in Spotify, only takes it off our "Als Nächstes" list
+        done_status = SongRequest.PLAYED if action == 'remove' else SongRequest.REJECTED
+        anchor = '#upcoming' if action == 'remove' else '#wishes'
+        remember_undo('„{}“ {}.'.format(wish.name, 'entfernt' if action == 'remove' else 'abgelehnt'),
+                      kind='wish', party_id=party.id, request_id=wish.id, status=wish.status,
+                      handled_at=wish.handled_at.isoformat() if wish.handled_at else None,
+                      done_status=done_status, anchor=anchor)
+        wish.mark(done_status)
         db.session.commit()
-        return redirect(manage_url(party) + '#upcoming')
-
-    if action == 'reject':
-        wish.mark(SongRequest.REJECTED)
-        db.session.commit()
-        return redirect(manage_url(party) + '#wishes')
+        invalidate_party_state(party)
+        return redirect(manage_url(party) + anchor)
 
     if not queue_track(party, wish.track_id):
         flash('Song konnte nicht zur Warteschlange hinzugefügt werden. Läuft Spotify auf einem Gerät?', 'error')
@@ -362,9 +424,8 @@ def party_regenerate_key(party_key):
 @login_required
 def party_delete(party_key):
     party = own_party_or_404(party_key)
-    name = party.display_name
     invalidate_party_state(party)
-    db.session.delete(party)
+    party.deleted_at = utcnow()  # hidden now, purged by the maintenance thread later
     db.session.commit()
-    flash('„{}“ wurde gelöscht.'.format(name), 'success')
+    remember_undo('„{}“ gelöscht.'.format(party.display_name), kind='party', party_id=party.id)
     return redirect(url_for('user_view'))

@@ -20,6 +20,7 @@ body.theme-dark {
     --bg: #121213;
     --card: #19191a;
     --card-hover: #1b1b1d;
+    --skeleton: #232326;
     --raised: #1d1d20;
     --text: #ededef;
     --muted: #8a8a8f;
@@ -207,6 +208,11 @@ body.theme-dark {
 .theme-dark .footer { background: linear-gradient(transparent, var(--bg) 40%); }
 .theme-dark .back,
 .theme-dark .footer a { color: var(--muted); }
+
+/* toasts */
+.theme-dark .toast { background: var(--control); border: 1px solid var(--line-strong); box-shadow: var(--control-shadow), 0 12px 32px rgba(0, 0, 0, 0.6); }
+.theme-dark .toast_error { border-left: 3px solid var(--danger); }
+.theme-dark .toast_action { color: var(--text); font-weight: 500; }
 
 /* beamer view */
 .theme-dark .screen_now,

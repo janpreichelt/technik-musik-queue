@@ -59,6 +59,7 @@ class Config(object):
     IMPRINT_URL = os.environ.get('IMPRINT_URL', '').strip()
     # wishes and votes are deleted this many days after they were made, 0 keeps them forever
     DATA_RETENTION_DAYS = max(_env_int('DATA_RETENTION_DAYS', 30), 0)
+    MAINTENANCE_ENABLED = _env_bool('MAINTENANCE_ENABLED', True)  # cleanup thread (tests turn it off)
 
     # cover images are fetched by the server and cached here (default: a folder in the temp directory)
     COVER_CACHE_DIR = os.environ.get('COVER_CACHE_DIR', '')

@@ -134,7 +134,7 @@
             </form>
             <form method="post" action="{{ url_for('party_delete', party_key=party.party_key) }}">
                 {{ csrf() }}
-                <button type="submit" class="btn btn_danger" data-confirm="Party „{{ party.display_name }}“ wirklich löschen?">Party löschen</button>
+                <button type="submit" class="btn btn_danger">Party löschen</button>
             </form>
         </div>
     </section>

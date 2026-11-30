@@ -68,7 +68,8 @@
 
     // prevent double submits (e.g. wishing the same song twice by tapping fast)
     document.addEventListener('submit', function (event) {
-        if (event.defaultPrevented || (event.target.method || '').toLowerCase() !== 'post') {
+        if (event.defaultPrevented || (event.target.method || '').toLowerCase() !== 'post' ||
+                event.target.hasAttribute('data-optimistic-vote')) {
             return;
         }
         event.target.querySelectorAll('button[type="submit"]').forEach(function (button) {
@@ -79,7 +80,153 @@
     // buttons disabled by the double submit protection stay disabled when going back in the browser
     window.addEventListener('pageshow', function () {
         document.querySelectorAll('button[disabled]').forEach(function (button) { button.disabled = false; });
+        restoreSearchResults();
     });
+
+    // skeleton rows when a search takes longer than ~300 ms (the next page is rendered by the
+    // server; until it arrives, placeholder rows show where the results will be)
+    var SKELETON_DELAY = 300;
+    var skeletonTimer = null;
+    var replacedResults = null;
+
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        var template = document.getElementById('search-skeleton');
+        if (event.defaultPrevented || !template || !form.classList.contains('search')) {
+            return;
+        }
+        clearTimeout(skeletonTimer);
+        skeletonTimer = setTimeout(function () {
+            var skeleton = template.content.firstElementChild.cloneNode(true);
+            skeleton.setAttribute('data-skeleton', '');
+            var current = document.querySelector('.search_results:not([data-skeleton])');
+            if (current) {
+                replacedResults = current;
+                current.replaceWith(skeleton);
+            } else {
+                form.after(skeleton);
+            }
+        }, SKELETON_DELAY);
+    });
+
+    // back/forward cache: show the page as it was, not the skeleton
+    function restoreSearchResults() {
+        clearTimeout(skeletonTimer);
+        var skeleton = document.querySelector('[data-skeleton]');
+        if (skeleton) {
+            if (replacedResults) {
+                skeleton.replaceWith(replacedResults);
+            } else {
+                skeleton.remove();
+            }
+        }
+        replacedResults = null;
+    }
+
+    // -----------------------------------------------------------------------
+    // toasts: short messages at the bottom, optionally with one action (e.g. "Rückgängig").
+    // role="status" so screen readers announce them without moving focus.
+    // -----------------------------------------------------------------------
+    var toastTimer = null;
+
+    function showToast(message, options) {
+        options = options || {};
+        var old = document.querySelector('.toast');
+        if (old) {
+            old.remove();
+        }
+        clearTimeout(toastTimer);
+        var toast = document.createElement('div');
+        toast.className = 'toast' + (options.error ? ' toast_error' : '');
+        toast.setAttribute('role', 'status');
+        var text = document.createElement('span');
+        text.textContent = message;
+        toast.append(text);
+        var close = function () {
+            clearTimeout(toastTimer);
+            toast.remove();
+        };
+        if (options.actionLabel) {
+            var action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'toast_action';
+            action.textContent = options.actionLabel;
+            action.addEventListener('click', function () {
+                close();
+                options.onAction();
+            });
+            toast.append(action);
+        }
+        document.body.append(toast);
+        toastTimer = setTimeout(function () {
+            close();
+            if (options.onTimeout) {
+                options.onTimeout();
+            }
+        }, options.timeout || 4000);
+        return close;
+    }
+
+    // ask the live refresh for an update right away (e.g. after a vote changed the order)
+    function refreshLiveNow() {
+        document.dispatchEvent(new Event('live:check-now'));
+    }
+
+    // -----------------------------------------------------------------------
+    // optimistic votes: the button changes right away, the request runs in the background and the
+    // change is rolled back with a message if it fails. The request says which state it wants
+    // ("want"), so a retry can't flip the vote twice. Without JS the form still works as before.
+    // -----------------------------------------------------------------------
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form.hasAttribute('data-optimistic-vote') || !window.fetch) {
+            return;
+        }
+        event.preventDefault();
+        var button = form.querySelector('.vote');
+        var number = button.querySelector('.vote_number');
+        var before = {voted: button.classList.contains('voted'), votes: parseInt(number.textContent, 10) || 0};
+        var wanted = !before.voted;
+        var sequence = (parseInt(button.getAttribute('data-sequence'), 10) || 0) + 1;
+        button.setAttribute('data-sequence', sequence);
+        showVote(button, wanted, Math.max(before.votes + (wanted ? 1 : -1), 0));
+
+        var body = new FormData(form);
+        body.set('want', wanted ? 'on' : 'off');
+        fetch(form.action, {
+            method: 'POST', body: body, credentials: 'same-origin',
+            headers: {'Accept': 'application/json'}
+        })
+            .then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    if (!response.ok) {
+                        throw new Error(data.error || (response.status === 429
+                            ? 'Zu viele Klicks, kurz warten.' : 'Stimme konnte nicht gespeichert werden.'));
+                    }
+                    return data;
+                });
+            })
+            .then(function (data) {
+                if (button.getAttribute('data-sequence') === String(sequence)) {
+                    showVote(button, data.voted, data.votes);  // the server's count is the truth
+                }
+                refreshLiveNow();
+            })
+            .catch(function (error) {
+                if (button.getAttribute('data-sequence') === String(sequence)) {
+                    showVote(button, before.voted, before.votes);
+                }
+                showToast(error.message && error.message !== 'Failed to fetch' && error.message.indexOf('NetworkError') === -1
+                    ? error.message : 'Keine Verbindung, Stimme nicht gespeichert.', {error: true});
+            });
+    });
+
+    function showVote(button, voted, votes) {
+        button.classList.toggle('voted', voted);
+        button.setAttribute('aria-pressed', voted ? 'true' : 'false');
+        button.title = voted ? 'Stimme zurücknehmen' : 'Dafür stimmen';
+        button.querySelector('.vote_number').textContent = votes;
+    }
 
     // -----------------------------------------------------------------------
     // live refresh: when the song changes or wishes/queue change, reload the [data-live] parts.
@@ -173,17 +320,28 @@
                 });
         }
 
-        // coming back to the tab: check right away instead of waiting
-        document.addEventListener('visibilitychange', function () {
-            if (!document.hidden) {
+        // stale-while-revalidate: the page shows what it has right away; coming back to the tab or
+        // window, or getting the network back, checks right away instead of waiting for the next round
+        function checkNow() {
+            if (!document.hidden && !busy && !stopped) {
                 clearTimeout(timer);
+                backoff = 1;
                 check();
             }
-        });
+        }
+        document.addEventListener('visibilitychange', checkNow);
+        document.addEventListener('live:check-now', checkNow);
+        window.addEventListener('focus', checkNow);
+        window.addEventListener('online', checkNow);
         schedule();
     }
 
     document.addEventListener('DOMContentLoaded', function () {
+        // undo toast rendered by the server after delete/reject: disappears after 8 seconds
+        var undoToast = document.querySelector('[data-undo-toast]');
+        if (undoToast) {
+            setTimeout(function () { undoToast.remove(); }, 8000);
+        }
         var root = document.querySelector('[data-live-version]');
         if (root) {
             startLiveRefresh(root);

@@ -18,7 +18,7 @@ _last_handled_track = {}
 
 def tick():
     parties = (Party.query.join(PartyConfig)
-               .filter(Party.active.is_(True),
+               .filter(Party.active.is_(True), Party.deleted_at.is_(None),
                        PartyConfig.allow_voting.is_(True),
                        PartyConfig.require_approval.isnot(True))
                .all())

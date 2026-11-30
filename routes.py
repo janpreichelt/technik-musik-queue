@@ -17,6 +17,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import app, db, limiter
 from covers import with_cover
+from idempotency import idempotent
 from forms import LoginForm
 from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD, THEMES, THEME_COLORS, DEFAULT_THEME
 from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_party_spotify, format_track, queue_track,
@@ -74,7 +75,8 @@ def load_party(party_key):
 
     Misses are counted per IP (see unknown_party_limit), so keys can't be guessed by trying."""
     normalized_key = normalize_party_key(party_key)
-    party = Party.query.filter_by(party_key=normalized_key).first() if normalized_key else None
+    party = (Party.query.filter_by(party_key=normalized_key, deleted_at=None).first()
+             if normalized_key else None)
     if party is None:
         g.unknown_party = True
     return party
@@ -275,7 +277,7 @@ def party_view(party_key):
     if search and party.active:
         results = search_tracks(party, search)
 
-    guest_id = session.get(GUEST_SESSION_KEY)
+    guest_id = get_guest_id()  # set now, so retries of the first wish keep the same id (idempotency)
     return render_template('party.html',
                            title=party.display_name,
                            party=party,
@@ -310,6 +312,7 @@ def search_tracks(party, search):
 @app.route('/party/<party_key>/request', methods=['POST'])
 @unknown_party_limit
 @limiter.limit(lambda: app.config['RATELIMIT_PARTY_ENQUEUE'], key_func=party_rate_limit_key)
+@idempotent
 def party_request(party_key):
     party = load_party(party_key)
     if party is None:
@@ -408,16 +411,30 @@ def party_vote(party_key, request_id):
         abort(404)
     party_url = url_for('party_view', party_key=party.party_key) + '#wishes'
 
+    wants_json = request.accept_mimetypes.best == 'application/json'
     wish = party.requests.filter_by(id=request_id).first()
     if not party.config.allow_voting or wish is None or wish.status != SongRequest.PENDING:
-        flash('Abstimmen ist hier nicht möglich.', 'error')
+        message = 'Abstimmen ist hier nicht mehr möglich.'
+        if wants_json:
+            return jsonify(error=message), 409
+        flash(message, 'error')
         return redirect(party_url)
 
     guest_id = get_guest_id()
-    if not add_vote(wish, guest_id):
-        # second click removes the vote again
+    # "want" (sent by the optimistic vote script) sets the vote explicitly, so a retried request
+    # can't flip it twice; without it (plain form, no JS) a click toggles
+    want = request.form.get('want')
+    has_vote = Vote.query.filter_by(request_id=wish.id, guest_id=guest_id).first() is not None
+    if want is None:
+        want = 'off' if has_vote else 'on'
+    if want == 'on' and not has_vote:
+        add_vote(wish, guest_id)
+    elif want == 'off' and has_vote:
         Vote.query.filter_by(request_id=wish.id, guest_id=guest_id).delete()
         db.session.commit()
+
+    if wants_json:
+        return jsonify(voted=want == 'on', votes=Vote.query.filter_by(request_id=wish.id).count())
     return redirect(party_url)
 
 

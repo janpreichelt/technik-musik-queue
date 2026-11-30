@@ -265,11 +265,14 @@ Project layout:
 | `app.py` | Flask app, extensions, security headers, startup |
 | `config.py` | all settings |
 | `models.py` | database models, migrations, first user |
-| `routes.py` | guest pages, login, live updates, beamer |
-| `host_routes.py` | dashboard, Spotify connections, party management |
+| `routes.py` | guest pages, login, live updates, beamer, privacy page |
+| `host_routes.py` | dashboard, Spotify connections, party management, undo |
 | `admin_routes.py` | user management |
 | `spotify_service.py` | Spotify access, cache, queue logic |
 | `auto_dj.py` | background thread for voting parties |
+| `maintenance.py` | background cleanup: old wishes, deleted parties |
+| `covers.py` | cover image proxy and cache |
+| `idempotency.py` | idempotency keys for forms that create something |
 | `templates/`, `static/` | pages, CSS, small JS (no build step) |
 
 ## Security

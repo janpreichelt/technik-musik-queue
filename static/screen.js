@@ -60,8 +60,14 @@
         document.getElementById('wishes-block').hidden = state.wishes.length === 0;
     }
 
+    var pollTimer = null;
+    var polling = false;
+    var pollStopped = false;
+
     function poll(url, delay) {
         var next = pollInterval;
+        clearTimeout(pollTimer);
+        polling = true;
         fetch(url, {credentials: 'same-origin', cache: 'no-store'})
             .then(function (response) {
                 if (response.status === 404) {
@@ -83,8 +89,11 @@
             .then(function (state) { if (state) { render(state); } })
             .catch(function () { /* network hiccup, try again next round */ })
             .finally(function () {
-                if (next !== null) {
-                    setTimeout(function () { poll(url, next); }, next);
+                polling = false;
+                if (next === null) {
+                    pollStopped = true;
+                } else {
+                    pollTimer = setTimeout(function () { poll(url, next); }, next);
                 }
             });
     }
@@ -94,7 +103,14 @@
         var page = document.querySelector('[data-live-interval]');
         pollInterval = (page && parseInt(page.getAttribute('data-live-interval'), 10)) || pollInterval;
         if (layout) {
-            setTimeout(function () { poll(layout.getAttribute('data-state-url')); }, pollInterval);
+            var url = layout.getAttribute('data-state-url');
+            pollTimer = setTimeout(function () { poll(url); }, pollInterval);
+            // network back (venue Wi-Fi) or the beamer window shown again: update right away
+            var pollNow = function () {
+                if (!polling && !pollStopped && !document.hidden) { poll(url); }
+            };
+            window.addEventListener('online', pollNow);
+            document.addEventListener('visibilitychange', pollNow);
         }
     });
 })();

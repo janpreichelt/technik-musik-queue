@@ -1,3 +1,4 @@
+import json
 import logging
 import secrets
 
@@ -44,6 +45,30 @@ CONTENT_SECURITY_POLICY = '; '.join([
 ])
 
 
+# Prerender same-site links when the pointer rests on them (moderate eagerness, Chromium only).
+# Delivered as a file via the Speculation-Rules header, inline rules would need a CSP exception.
+# Left out: links that change something when opened (Spotify login start, OAuth callback),
+# POST-only endpoints, files, and links that open a new tab.
+SPECULATION_RULES = {
+    'prerender': [{
+        'where': {'and': [
+            {'href_matches': '/*'},
+            {'not': {'href_matches': ['/spotify/*', '/authorize', '/authorize?*', '/logout', '/undo',
+                                      '/cover/*', '/static/*', '/favicon.ico']}},
+            {'not': {'selector_matches': '[target=_blank], [rel~=nofollow], [download]'}},
+        ]},
+        'eagerness': 'moderate',
+    }],
+}
+
+
+@app.route('/speculationrules.json')
+def speculation_rules():
+    response = app.response_class(json.dumps(SPECULATION_RULES), mimetype='application/speculationrules+json')
+    response.headers['Cache-Control'] = 'public, max-age=3600'
+    return response
+
+
 @app.after_request
 def set_security_headers(response):
     response.headers.setdefault('Content-Security-Policy', CONTENT_SECURITY_POLICY)
@@ -55,6 +80,8 @@ def set_security_headers(response):
     if request.path.startswith(('/admin', '/user', '/manage')):
         # pages with passwords, tokens or private settings: never store in browser/proxy caches
         response.headers.setdefault('Cache-Control', 'no-store')
+    if response.mimetype == 'text/html':
+        response.headers.setdefault('Speculation-Rules', '"/speculationrules.json"')
     if request.is_secure:
         response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
     return response
