@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+    <header class="now">
+        <div class="now_text">
+            <strong>Datenschutz</strong>
+            <span>Kein Tracking, keine Werbung, keine Analyse-Tools.</span>
+        </div>
+    </header>
+
+    <section class="card legal">
+        <h2>Verantwortlich</h2>
+        {% if contact %}
+            <p>{% for line in contact.splitlines() %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
+        {% else %}
+            <p class="muted">Der Betreiber dieser Seite hat noch keine Kontaktdaten eingetragen
+                (Einstellung <code>PRIVACY_CONTACT</code>).</p>
+        {% endif %}
+        {% if imprint %}<p><a href="{{ imprint }}" rel="noopener">Impressum</a></p>{% endif %}
+    </section>
+
+    <section class="card legal">
+        <h2>Beim Aufruf der Seite</h2>
+        <p>Damit die Seite bei dir ankommt, muss der Server deine IP-Adresse kennen. Die App schreibt
+            sie nicht in ihre Protokolle. Zum Schutz vor Missbrauch (Begrenzung der Anfragen pro Minute
+            bzw. Stunde) hält sie die IP-Adresse kurz im Arbeitsspeicher und verwirft sie spätestens
+            nach einer Stunde.</p>
+        <p>Schriften und Bilder kommen von diesem Server. Auch die Album-Cover lädt der Server selbst
+            bei Spotify und gibt sie an dich weiter, dein Browser verbindet sich dafür nicht mit Spotify.</p>
+    </section>
+
+    <section class="card legal">
+        <h2>Cookies</h2>
+        <p>Es gibt nur ein technisch notwendiges Sitzungs-Cookie. Darin stehen eine zufällige Gast-Kennung
+            (für die Wartezeit zwischen zwei Wünschen und damit du pro Song nur einmal abstimmen kannst),
+            ein Schutz gegen gefälschte Formulare und bei Veranstaltern die Anmeldung. Es wird gelöscht,
+            wenn du den Browser schließt. Wer sich als Veranstalter mit „Angemeldet bleiben“ anmeldet,
+            bekommt ein zweites Cookie, das 14 Tage gilt.</p>
+    </section>
+
+    <section class="card legal">
+        <h2>Musikwünsche und Stimmen</h2>
+        <p>Zu einem Wunsch speichern wir den Song (Titel, Interpret, Cover), den Zeitpunkt und die zufällige
+            Gast-Kennung, zu einer Stimme die Kennung und den Zeitpunkt. Namen, E-Mail-Adressen oder
+            andere Angaben zu deiner Person fragen wir nicht ab.
+            {% if retention_days %}Wünsche und Stimmen werden nach {{ retention_days }} Tagen automatisch
+            gelöscht.{% else %}Wünsche und Stimmen bleiben gespeichert, bis der Veranstalter die Party
+            löscht.{% endif %}</p>
+        <p>Suchbegriffe und gewünschte Songs schickt der Server über das Spotify-Konto des Veranstalters an
+            Spotify (Spotify AB, Stockholm), damit die Suche funktioniert und der Song in die Warteschlange
+            kommt. Daten über dich werden dabei nicht übermittelt.</p>
+    </section>
+
+    <section class="card legal">
+        <h2>Veranstalter-Konten</h2>
+        <p>Für Veranstalter speichern wir Benutzername, Passwort (nur als sicherer Hash), die gewählten
+            Einstellungen und die Verbindung zu ihrem Spotify-Konto, bis das Konto gelöscht wird.</p>
+    </section>
+
+    <section class="card legal">
+        <h2>Rechtsgrundlage und deine Rechte</h2>
+        <p>Wir verarbeiten diese Daten, um die Seite sicher zu betreiben und die Wunschfunktion anzubieten
+            (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Das Sitzungs-Cookie ist dafür unbedingt nötig
+            (§&nbsp;25 Abs.&nbsp;2 Nr.&nbsp;2 TDDDG).</p>
+        <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und
+            Widerspruch sowie auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Weil Gäste nur über eine
+            zufällige Kennung erfasst werden, können wir Daten einer Person meist nicht zuordnen
+            (Art.&nbsp;11 DSGVO). Melde dich trotzdem gern bei den oben genannten Verantwortlichen.</p>
+    </section>
+
+{% endblock %}

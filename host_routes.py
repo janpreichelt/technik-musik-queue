@@ -105,8 +105,9 @@ def spotify_new():
         if valid is None:
             flash('Spotify war nicht erreichbar, die Zugangsdaten konnten nicht geprüft werden.', 'info')
 
+    first_connection = current_user.default_connection is None  # check before the new one is attached
     connection = SpotifyConnection(current_user, form.name.data.strip(), client_id, client_secret)
-    connection.is_default = current_user.default_connection is None
+    connection.is_default = first_connection
     db.session.add(connection)
     db.session.commit()
     # straight on to the Spotify login

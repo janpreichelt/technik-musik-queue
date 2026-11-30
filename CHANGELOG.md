@@ -8,6 +8,18 @@
 - Geist, Geist Mono, Rajdhani and Monoton self-hosted (SIL Open Font License, see `static/fonts/LICENSE-*.txt`)
 - Dashboard: more room between the design picker and the password form
 
+### Privacy
+- Cover images are fetched and cached by the server (`/cover/<id>`), guests' browsers no longer
+  contact Spotify's image CDN; CSP `img-src` is now `'self' data:`
+- New page `/datenschutz` (German), links to it and an optional imprint at the end of every page;
+  settings `PRIVACY_CONTACT`, `PRIVACY_URL`, `IMPRINT_URL`
+- Wishes and votes are deleted after `DATA_RETENTION_DAYS` (default 30)
+- Access log without IP address, referrer and user agent; Docker logs rotated; rate limit breaches
+  are no longer logged with the IP
+
+### Fixed
+- The first Spotify connection of a user is now marked as default right away
+
 ## v1.0.0 (2026-11-30)
 
 First release of the fork. Built on the original version by Nick Strodthoff, who founded the project.

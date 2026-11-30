@@ -1,7 +1,7 @@
 {% macro now_playing(track, empty_text='Gerade läuft kein Song') %}
     <header class="now">
         {% if track %}
-            {% if track['coverart'] %}<img src="{{ track['coverart'] }}" alt="Cover" class="now_cover">{% endif %}
+            {% if track['coverart'] | cover %}<img src="{{ track['coverart'] | cover }}" alt="Cover" class="now_cover">{% endif %}
             <div class="now_text">
                 <span class="label"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Läuft gerade</span>
                 <strong data-field="name">{{ track['name'] }}</strong>
@@ -17,8 +17,8 @@
 {% endmacro %}
 
 {% macro track_info(track) %}
-    {% if track['coverart'] %}
-        <img src="{{ track['coverart'] }}" alt="" class="cover" loading="lazy">
+    {% if track['coverart'] | cover %}
+        <img src="{{ track['coverart'] | cover }}" alt="" class="cover" loading="lazy">
     {% else %}
         <span class="cover cover_empty"></span>
     {% endif %}

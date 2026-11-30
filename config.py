@@ -52,6 +52,18 @@ class Config(object):
     PUBLIC_URL = os.environ.get('PUBLIC_URL', '')
 
     # Auto-DJ: queues the most voted wish shortly before the current song ends (voting parties only)
+    # legal pages: who runs this instance (shown on /datenschutz, line breaks allowed with \n),
+    # optional links to an existing imprint and privacy policy (e.g. the school's)
+    PRIVACY_CONTACT = os.environ.get('PRIVACY_CONTACT', '').replace('\\n', '\n').strip()
+    PRIVACY_URL = os.environ.get('PRIVACY_URL', '').strip()
+    IMPRINT_URL = os.environ.get('IMPRINT_URL', '').strip()
+    # wishes and votes are deleted this many days after they were made, 0 keeps them forever
+    DATA_RETENTION_DAYS = max(_env_int('DATA_RETENTION_DAYS', 30), 0)
+
+    # cover images are fetched by the server and cached here (default: a folder in the temp directory)
+    COVER_CACHE_DIR = os.environ.get('COVER_CACHE_DIR', '')
+    COVER_CACHE_MB = max(_env_int('COVER_CACHE_MB', 200), 10)
+
     AUTO_DJ_ENABLED = _env_bool('AUTO_DJ_ENABLED', True)
     AUTO_DJ_INTERVAL = _env_int('AUTO_DJ_INTERVAL', 10)  # seconds between checks
     AUTO_DJ_LEAD_TIME = _env_int('AUTO_DJ_LEAD_TIME', 30)  # queue the wish this many seconds before the end

@@ -2,8 +2,8 @@
 import os, re, sys, tempfile, logging
 from unittest import mock
 DB_PATH = os.path.join(tempfile.mkdtemp(), 'test.db')
-os.environ.update(DATABASE_URL='sqlite:///' + DB_PATH + '', SECRET_KEY='x'*64, AUTO_DJ_ENABLED='false',
-                  ADMIN_PASSWORD='adminpass123', RATELIMIT_LOGIN='100 per minute')
+os.environ.update(DATABASE_URL='sqlite:///' + DB_PATH + '', SECRET_KEY='x'*64, AUTO_DJ_ENABLED='false', DATA_RETENTION_DAYS='0',
+                  COVER_CACHE_DIR=os.path.join(os.path.dirname(DB_PATH), 'covers'), ADMIN_PASSWORD='adminpass123', RATELIMIT_LOGIN='100 per minute')
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import app, db
 import auto_dj, spotify_service
@@ -17,7 +17,7 @@ def tok(t): return t
 
 def track(i, explicit=False, name=None):
     return {'type':'track','id':f'{i:0>22}','name':name or f'Song {i}','explicit':explicit,'duration_ms':200000,
-            'artists':[{'name':'Artist'}],'album':{'images':[{'url':'https://i.scdn.co/image/x'}]}}
+            'artists':[{'name':'Artist'}],'album':{'images':[{'url':'https://i.scdn.co/image/' + 'ab67616d0000b273' + 'c' * 24}]}}
 TRACKS = {t['id']: t for t in [track(1), track(2, explicit=True, name='Dirty'), track(3), track(4), track(5)]}
 fake = mock.MagicMock()
 fake.queue.return_value = {'currently_playing': track(5), 'queue': [track(4)]}
@@ -350,6 +350,69 @@ host.post(f'/manage/{tkey}/settings', data={'party-enqueue_cooldown': '0', 'part
 gp = g.get(f'/party/{tkey}').text
 ok('themes/synthwave.css' in gp and 'theme-synthwave' in gp and '#14002e' in gp, 'synthwave theme served')
 ok(g.get('/static/fonts/Monoton-Regular.woff2').status_code == 200, 'synthwave font served')
+
+# --- privacy: cover proxy ---
+COVER_ID = 'ab67616d0000b273' + 'c' * 24
+JPEG = b'\xff\xd8\xff\xe0' + b'0' * 100
+gp = g.get(f'/party/{tkey}')
+ok(f'/cover/{COVER_ID}' in gp.text and 'i.scdn.co' not in gp.text, 'covers on the guest page go through our server')
+ok("img-src 'self' data:" in gp.headers['Content-Security-Policy'] and 'scdn' not in gp.headers['Content-Security-Policy'],
+   'CSP no longer allows Spotify image hosts')
+fresh()
+state = g.get(f'/party/{tkey}/state.json').get_json()
+ok(state['current']['coverart'] == f'/cover/{COVER_ID}' and all(t['coverart'] in (None, f'/cover/{COVER_ID}') for t in state['queue']),
+   'beamer JSON uses proxied covers')
+upstream = mock.MagicMock(status_code=200); upstream.iter_content.return_value = [JPEG]
+upstream.__enter__ = lambda self: self; upstream.__exit__ = lambda *a: None
+with mock.patch('covers.requests.get', return_value=upstream) as get:
+    r1 = g.get(f'/cover/{COVER_ID}'); r2 = g.get(f'/cover/{COVER_ID}')
+ok(r1.status_code == 200 and r1.mimetype == 'image/jpeg' and r1.data == JPEG and 'immutable' in r1.headers['Cache-Control'],
+   'cover proxied with long cache headers')
+ok(get.call_count == 1 and get.call_args[0][0] == f'https://i.scdn.co/image/{COVER_ID}' and r2.data == JPEG,
+   'cover fetched once from the fixed Spotify host, then from the disk cache')
+ok(g.get('/cover/..%2F..%2Fetc%2Fpasswd').status_code == 404 and g.get('/cover/' + 'g' * 40).status_code == 404,
+   'cover ids are validated')
+html_page = mock.MagicMock(status_code=200); html_page.iter_content.return_value = [b'<html>no image</html>']
+html_page.__enter__ = lambda self: self; html_page.__exit__ = lambda *a: None
+with mock.patch('covers.requests.get', return_value=html_page):
+    ok(g.get('/cover/' + 'd' * 40).status_code == 404, 'non-image responses are not passed on')
+import covers
+with app.test_request_context():
+    ok(covers.cover_url('https://evil.example/image/' + 'a' * 40) is None and covers.cover_url(None) is None,
+       'only Spotify cover URLs are mapped')
+
+# --- privacy: legal pages ---
+pp = g.get('/datenschutz')
+ok(pp.status_code == 200 and 'PRIVACY_CONTACT' in pp.text and 'Gast-Kennung' in pp.text, 'privacy page without contact shows hint')
+ok('href="/datenschutz"' in g.get('/').text and 'Impressum' not in g.get('/').text, 'footer links the privacy page')
+app.config.update(PRIVACY_CONTACT='Technik-AG\nMusterschule', IMPRINT_URL='https://schule.example/impressum')
+pp = g.get('/datenschutz').text
+ok('Technik-AG<br>Musterschule' in pp and 'https://schule.example/impressum' in g.get('/').text, 'contact and imprint link shown')
+app.config.update(IMPRINT_URL='javascript:alert(1)', PRIVACY_URL='https://schule.example/datenschutz')
+home = g.get('/').text
+ok('javascript:' not in home and 'https://schule.example/datenschutz' in home, 'only http(s) legal links, external privacy URL used')
+ok(g.get('/datenschutz').headers.get('Location') == 'https://schule.example/datenschutz', 'privacy page redirects to external policy')
+app.config.update(PRIVACY_CONTACT='', IMPRINT_URL='', PRIVACY_URL='')
+
+# --- privacy: retention ---
+import maintenance
+from datetime import timedelta
+from models import utcnow
+with app.app_context():
+    p = Party.query.filter_by(party_key=tkey).first()
+    old = SongRequest(p, track(1), 'oldguest'); new = SongRequest(p, track(3), 'newguest')
+    db.session.add_all([old, new]); db.session.flush()
+    old.created_at = utcnow() - timedelta(days=31)
+    db.session.add(Vote(request_id=old.id, guest_id='oldguest')); db.session.add(Vote(request_id=new.id, guest_id='newguest'))
+    db.session.commit(); old_id, new_id = old.id, new.id
+    ok(maintenance.delete_old_wishes() == 0 and db.session.get(SongRequest, old_id) is not None, 'retention 0 keeps everything')
+    app.config['DATA_RETENTION_DAYS'] = 30
+    n = maintenance.delete_old_wishes()
+    ok(n >= 1 and db.session.get(SongRequest, old_id) is None and Vote.query.filter_by(guest_id='oldguest').count() == 0,
+       'old wishes and their votes are deleted')
+    ok(db.session.get(SongRequest, new_id) is not None and Vote.query.filter_by(guest_id='newguest').count() == 1,
+       'recent wishes stay')
+    app.config['DATA_RETENTION_DAYS'] = 0
 
 print('\nFAILED:', fails if fails else 'none')
 

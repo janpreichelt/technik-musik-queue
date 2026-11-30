@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import app, db, limiter
+from covers import with_cover
 from forms import LoginForm
 from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD, THEMES, THEME_COLORS, DEFAULT_THEME
 from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_party_spotify, format_track, queue_track,
@@ -100,7 +101,18 @@ def qr_data_uri(url):
 
 @app.context_processor
 def template_helpers():
-    return {'public_party_url': public_party_url, 'qr_data_uri': qr_data_uri, 'page_theme': page_theme(), 'theme_colors': THEME_COLORS}
+    return {'public_party_url': public_party_url, 'qr_data_uri': qr_data_uri, 'page_theme': page_theme(),
+            'theme_colors': THEME_COLORS, 'privacy_link': privacy_link(), 'imprint_link': legal_url('IMPRINT_URL')}
+
+
+def legal_url(setting):
+    """An imprint or privacy URL from the config, only http(s) so a typo can't become a script link."""
+    url = app.config.get(setting) or ''
+    return url if urlsplit(url).scheme in ('http', 'https') and urlsplit(url).netloc else None
+
+
+def privacy_link():
+    return legal_url('PRIVACY_URL') or url_for('privacy')
 
 
 def page_theme():
@@ -189,6 +201,16 @@ def index():
         return redirect(url_for('party_view', party_key=party_key))
 
     return render_template('index.html', title='Musikwünsche')
+
+
+@app.route('/datenschutz')
+def privacy():
+    external = legal_url('PRIVACY_URL')
+    if external:
+        return redirect(external)
+    return render_template('privacy.html', title='Datenschutz', contact=app.config['PRIVACY_CONTACT'],
+                           retention_days=app.config['DATA_RETENTION_DAYS'],
+                           imprint=legal_url('IMPRINT_URL'))
 
 
 @app.route('/login', methods=['GET', 'POST'])
@@ -464,7 +486,7 @@ def screen_state(party):
         'name': party.display_name,
         'active': party.active,
         'connected': state['connected'],
-        'current': state['current'],
-        'queue': upcoming_tracks(party, state, 5),
-        'wishes': wishes_with_votes(party)[:5] if party.config.allow_voting else [],
+        'current': with_cover(state['current']),
+        'queue': [with_cover(track) for track in upcoming_tracks(party, state, 5)],
+        'wishes': [with_cover(wish) for wish in wishes_with_votes(party)[:5]] if party.config.allow_voting else [],
     }

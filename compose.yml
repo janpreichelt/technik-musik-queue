@@ -1,3 +1,10 @@
+# keep container logs small instead of growing forever
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   server:
     image: technik-song-queue
@@ -27,6 +34,13 @@ services:
       # default: PUBLIC_URL + /authorize, otherwise http://127.0.0.1:5000/authorize
       - SPOTIPY_REDIRECT_URI=${SPOTIPY_REDIRECT_URI:-}
       - SPOTIPY_PERMISSION_SCOPE=${SPOTIPY_PERMISSION_SCOPE:-user-read-currently-playing user-read-playback-state user-modify-playback-state}
+      # legal pages and data retention, see README
+      - PRIVACY_CONTACT=${PRIVACY_CONTACT:-}
+      - PRIVACY_URL=${PRIVACY_URL:-}
+      - IMPRINT_URL=${IMPRINT_URL:-}
+      - DATA_RETENTION_DAYS=${DATA_RETENTION_DAYS:-30}
+      - COVER_CACHE_DIR=/tmp/covers
+    logging: *logging
     depends_on:
       mariadb:
         condition: service_healthy
@@ -50,4 +64,5 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    logging: *logging
     restart: always

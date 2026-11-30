@@ -23,6 +23,7 @@ queues the winner.
 - [Backups](#backups)
 - [Development](#development)
 - [Security](#security)
+- [Privacy](#privacy)
 - [Troubleshooting](#troubleshooting)
 - [Credits and license](#credits-and-license)
 
@@ -174,6 +175,12 @@ Everything is set through environment variables (`.env` for Docker Compose).
 | `RATELIMIT_PARTY_LIVE` | `3000 per minute` | Live update checks per IP and party (~200 phones) |
 | `RATELIMIT_UNKNOWN_PARTY` | `30 per minute` | Requests for party keys that don't exist, per IP |
 | `RATELIMIT_STORAGE_URI` | `memory://` | Storage for rate limit counters |
+| `PRIVACY_CONTACT` | *(empty)* | Who runs this instance, shown on `/datenschutz`. Use `\n` for line breaks, e.g. `Technik-AG Musterschule\nMusterstraße 1\ntechnik@schule.example` |
+| `PRIVACY_URL` | *(empty)* | Link to an existing privacy policy (e.g. the school's). Replaces the built-in page. |
+| `IMPRINT_URL` | *(empty)* | Link to an imprint, shown next to "Datenschutz" |
+| `DATA_RETENTION_DAYS` | `30` | Wishes and votes are deleted after this many days, `0` keeps them |
+| `COVER_CACHE_DIR` | *(temp dir)* | Where cover images fetched from Spotify are cached |
+| `COVER_CACHE_MB` | `200` | Size limit of the cover cache |
 
 Guests at a school usually share one public IP, which is why the per IP limits are generous and the
 cooldown is tracked per browser.
@@ -280,6 +287,24 @@ key lives somewhere else than the database, which isn't the case for a single ho
 database and its backups instead.
 
 Found a security problem? Please don't open a public issue with details; contact the maintainer directly.
+
+## Privacy
+
+Built so that a German school can run it without a cookie banner:
+
+- No tracking, analytics or ads. Fonts are self-hosted.
+- Cover images go through the server (`/cover/<id>`, cached on disk), so guests' browsers never
+  contact Spotify. The CSP only allows images from the app itself.
+- One session cookie that is strictly necessary (guest id for cooldown and votes, CSRF, host login).
+- Guests are a random id, no names or e-mail addresses.
+- Wishes and votes are deleted after `DATA_RETENTION_DAYS`.
+- The access log has no IP addresses, referrers or user agents, and Docker logs are rotated
+  (10 MB × 3). Rate limit counters keep the IP in memory for at most an hour.
+- `/datenschutz` explains all of this in German. Set `PRIVACY_CONTACT` (and `IMPRINT_URL`), or point
+  `PRIVACY_URL` at an existing policy. A reverse proxy in front may keep its own logs; mention them there.
+
+This is a technical summary, not legal advice. If the app runs under a school's name, show the privacy
+page to the school's data protection officer.
 
 ## Troubleshooting
 

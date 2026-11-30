@@ -20,4 +20,6 @@ EXPOSE 5000
 
 # One worker with threads: the rate limiter keeps its counters in memory,
 # so all requests must go through the same process.
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "--access-logfile", "-", "app:app"]
+# access log without IP address, referrer and user agent (only time, request, status, size, duration)
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "--access-logfile", "-", \
+     "--access-logformat", "%(t)s \"%(m)s %(U)s\" %(s)s %(B)s %(M)sms", "app:app"]

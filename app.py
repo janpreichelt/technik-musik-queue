@@ -1,3 +1,4 @@
+import logging
 import secrets
 
 from flask import Flask, request
@@ -24,6 +25,8 @@ if app.config['TRUSTED_PROXIES'] > 0:
 
 db = SQLAlchemy(app)
 csrf = CSRFProtect(app)
+# the limiter would log the rate limit key (contains the IP address) on every breach at INFO level
+logging.getLogger('flask-limiter').setLevel(logging.WARNING)
 limiter = Limiter(get_remote_address, app=app, storage_uri=app.config['RATELIMIT_STORAGE_URI'])
 login = LoginManager(app)
 login.login_view = 'login'
@@ -31,7 +34,7 @@ login.login_message = 'Bitte melde dich an, um diese Seite zu sehen.'
 
 CONTENT_SECURITY_POLICY = '; '.join([
     "default-src 'self'",
-    "img-src 'self' https://*.scdn.co https://*.spotifycdn.com data:",
+    "img-src 'self' data:",  # covers come through /cover, see covers.py
     "style-src 'self'",
     "script-src 'self'",
     "form-action 'self'",
@@ -60,11 +63,14 @@ def set_security_headers(response):
 import routes  # noqa: E402,F401  (registers the guest routes)
 import host_routes  # noqa: E402,F401  (registers the host routes)
 import admin_routes  # noqa: E402,F401  (registers the admin routes)
+import covers  # noqa: E402,F401  (cover image proxy)
 import auto_dj  # noqa: E402
+import maintenance  # noqa: E402
 from models import init_database  # noqa: E402
 
 init_database()
 auto_dj.start()
+maintenance.start()
 
 # Run locally with:  flask --app app run
 # (`python app.py` does not work, because routes.py imports this module as `app`, not `__main__`.)

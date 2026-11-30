@@ -3,13 +3,14 @@
 {% block body_class %}screen{% endblock %}
 {% block head %}<script src="{{ url_for('static', filename='screen.js') }}" defer></script>{% endblock %}
 {% block footer %}{% endblock %}
+{% block legal %}{% endblock %}
 
 {% block content %}
     {% set url = public_party_url(party) %}
     <div class="screen_layout" data-state-url="{{ url_for('party_state', party_key=party.party_key) }}">
         <section class="screen_now">
             <img id="now-cover" class="screen_cover" alt=""
-                 {% if state.current and state.current.coverart %}src="{{ state.current.coverart }}"{% else %}hidden{% endif %}>
+                 {% if state.current and state.current.coverart | cover %}src="{{ state.current.coverart | cover }}"{% else %}hidden{% endif %}>
             <div>
                 <span class="label"><span class="eq" aria-hidden="true" {% if not state.current %}hidden{% endif %}><i></i><i></i><i></i></span>Läuft gerade</span>
                 <h1 id="now-name">{{ state.current.name if state.current else 'Gerade läuft kein Song' }}</h1>
@@ -28,13 +29,13 @@
             <div>
                 <h2>Als Nächstes</h2>
                 <ol id="queue" class="screen_list">
-                    {% for track in state.queue %}<li>{% if track.coverart %}<img src="{{ track.coverart }}" alt="" class="screen_thumb">{% else %}<span class="screen_thumb"></span>{% endif %}<span class="screen_track"><strong>{{ track.name }}</strong> <span>{{ track.artist }}</span>{% if track.wished %} <em>Wunsch</em>{% endif %}</span></li>{% endfor %}
+                    {% for track in state.queue %}<li>{% if track.coverart | cover %}<img src="{{ track.coverart | cover }}" alt="" class="screen_thumb">{% else %}<span class="screen_thumb"></span>{% endif %}<span class="screen_track"><strong>{{ track.name }}</strong> <span>{{ track.artist }}</span>{% if track.wished %} <em>Wunsch</em>{% endif %}</span></li>{% endfor %}
                 </ol>
             </div>
             <div id="wishes-block" {% if not state.wishes %}hidden{% endif %}>
                 <h2>Wunschliste</h2>
                 <ol id="wishes" class="screen_list">
-                    {% for wish in state.wishes %}<li><em class="screen_votes">▲ {{ wish.votes }}</em>{% if wish.coverart %}<img src="{{ wish.coverart }}" alt="" class="screen_thumb">{% else %}<span class="screen_thumb"></span>{% endif %}<span class="screen_track"><strong>{{ wish.name }}</strong> <span>{{ wish.artist }}</span></span></li>{% endfor %}
+                    {% for wish in state.wishes %}<li><em class="screen_votes">▲ {{ wish.votes }}</em>{% if wish.coverart | cover %}<img src="{{ wish.coverart | cover }}" alt="" class="screen_thumb">{% else %}<span class="screen_thumb"></span>{% endif %}<span class="screen_track"><strong>{{ wish.name }}</strong> <span>{{ wish.artist }}</span></span></li>{% endfor %}
                 </ol>
             </div>
         </section>

@@ -24,6 +24,12 @@
     {% endwith %}
     {% endif %}
     {% block content %}{% endblock %}
+    {% block legal %}
+    <nav class="legal_links" aria-label="Rechtliches">
+        <a href="{{ privacy_link }}">Datenschutz</a>
+        {% if imprint_link %}<a href="{{ imprint_link }}" rel="noopener">Impressum</a>{% endif %}
+    </nav>
+    {% endblock %}
 </main>
 {% block footer %}
 <footer class="footer">
