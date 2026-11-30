@@ -18,7 +18,7 @@
     <form method="get" action="{{ url_for('party_view', party_key=party.party_key) }}" class="search"
           data-hide-when-paused {% if not party.active %}hidden{% endif %}>
         <input placeholder="Song oder Künstler suchen..." name="search" type="search" value="{{ search }}"
-               maxlength="100" data-select-on-focus autocomplete="off" required aria-label="Suche">
+               maxlength="100" data-select-on-focus autocomplete="off" enterkeyhint="search" required aria-label="Suche">
         <button type="submit" class="btn">Suchen</button>
     </form>
 

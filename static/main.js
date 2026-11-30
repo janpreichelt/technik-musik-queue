@@ -44,6 +44,28 @@
         }
     }
 
+    // Enter submits, Shift+Enter makes a new line (in multi-line fields).
+    // Single-line inputs already submit on Enter in every browser; this makes it consistent for
+    // textareas and makes sure Enter while typing with an IME (e.g. emoji/umlaut picker on phones)
+    // doesn't submit half a word.
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) {
+            return;
+        }
+        var field = event.target;
+        var form = field.form;
+        if (!form || field.tagName !== 'TEXTAREA') {
+            return;
+        }
+        if (event.shiftKey) {
+            return; // new line
+        }
+        event.preventDefault();
+        if (form.reportValidity()) {
+            form.requestSubmit();
+        }
+    });
+
     // prevent double submits (e.g. wishing the same song twice by tapping fast)
     document.addEventListener('submit', function (event) {
         if (event.defaultPrevented || (event.target.method || '').toLowerCase() !== 'post') {

@@ -40,7 +40,7 @@
 
         <form method="post" action="{{ url_for('party_new') }}" class="inline_form">
             {{ new_party_form.hidden_tag() }}
-            {{ new_party_form.name(placeholder="Name der neuen Party", maxlength=64) }}
+            {{ new_party_form.name(placeholder="Name der neuen Party", maxlength=64, enterkeyhint="go") }}
             <button type="submit" class="btn">Party anlegen</button>
         </form>
     </section>
