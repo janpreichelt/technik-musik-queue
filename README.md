@@ -5,9 +5,6 @@ party key), search for a song and wish it. Depending on the party settings the s
 the Spotify queue, waits for the host's approval, or lands on a wishlist where guests vote and an Auto-DJ
 queues the winner.
 
-Built for the Technik-AG of our school: several hosts, each with their own Spotify account, a beamer showing
-what's playing, and a hundred phones in one school Wi-Fi.
-
 <p>
   <img src="docs/images/guest.png" alt="Guest page on a phone" height="420">
   <img src="docs/images/beamer.png" alt="Beamer view with QR code" height="420">
@@ -34,12 +31,14 @@ More detail: [docs/architecture.md](docs/architecture.md) (how it works inside).
 ## Features
 
 **For guests**
+
 - Join with QR code or party key, no account, no app
 - Search Spotify, see what's playing and what's up next, updates live every few seconds
 - Wish songs, vote on the wishlist (one vote per song, tap again to take it back)
 - Songs that are already playing or queued can't be wished again
 
 **For hosts**
+
 - Own login per person, admins create users and reset passwords
 - **Spotify connections**: everyone adds their own Spotify app and account, with a step by step guide
   in the dashboard. One connection is the default, each party can use another one
@@ -132,7 +131,7 @@ doesn't match.
 What guests see depends on the mode:
 
 | Mode | Guest wishes a song | Then |
-|---|---|---|
+| --- | --- | --- |
 | direct | goes into the Spotify queue | shown under "Als Nächstes" with a "Wunsch" badge |
 | approval | waits on the wishlist | host approves (→ queue) or rejects |
 | voting | lands on the wishlist, counts as the first vote | Auto-DJ queues the top song ~30 s before the current one ends |
@@ -148,7 +147,7 @@ must have played. The host can also remove an entry by hand (✕).
 Everything is set through environment variables (`.env` for Docker Compose).
 
 | Variable | Default | Purpose |
-|---|---|---|
+| --- | --- | --- |
 | `SECRET_KEY` | *(required)* | Signs sessions and CSRF tokens. Without it, everyone is logged out on restart. |
 | `ADMIN_USER` | `admin` | First user, created when the database is empty |
 | `ADMIN_PASSWORD` | *(random)* | Password of the first user; a random one is printed to the log once |
@@ -254,7 +253,7 @@ queries MariaDB rejects.
 Project layout:
 
 | File | Content |
-|---|---|
+| --- | --- |
 | `app.py` | Flask app, extensions, security headers, startup |
 | `config.py` | all settings |
 | `models.py` | database models, migrations, first user |
@@ -284,7 +283,7 @@ Found a security problem? Please don't open a public issue with details; contact
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
-|---|---|---|
+| --- | --- | --- |
 | `403 Forbidden` on `127.0.0.1:5000`, empty page (macOS) | AirPlay receiver uses port 5000, the app isn't running | turn off AirPlay receiver, start the app; `lsof -nP -iTCP:5000 -sTCP:LISTEN` shows who listens |
 | Spotify login shows `client_id: Invalid` | wrong or empty client id | copy it again from the app settings; check that *Web API* is ticked |
 | Spotify login shows `INVALID_CLIENT: Invalid redirect URI` | redirect URI in the Spotify app differs | add exactly the URI from the dashboard guide |
@@ -304,8 +303,7 @@ built the first version for the Technik-AG: party keys, Spotify login for the ho
 guests, running in Docker with MariaDB. Everything here grew out of that foundation. Thanks, Nick!
 The original lives at [gitlab.com/Drohnix/technik-musik-queue](https://gitlab.com/Drohnix/technik-musik-queue).
 
-Developed further by Jan Reichelt ([@janpreichelt](https://github.com/janpreichelt)), a large part of it
-together with an AI (Claude).
+Developed further by Jan Reichelt ([@janpreichelt](https://github.com/janpreichelt)).
 
 Not affiliated with Spotify. Spotify is a trademark of Spotify AB.
 
