@@ -75,9 +75,14 @@ class Config(object):
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # Spotipy
-    SPOTIPY_CLIENT_ID = os.environ.get('SPOTIPY_CLIENT_ID', 'client-id')
-    SPOTIPY_CLIENT_SECRET = os.environ.get('SPOTIPY_CLIENT_SECRET', 'client-secret')
-    SPOTIPY_REDIRECT_URI = os.environ.get('SPOTIPY_REDIRECT_URI', 'http://127.0.0.1:5000/authorize')
+    # Optional server-wide Spotify app. Usually every host adds their own app in the dashboard instead.
+    SPOTIPY_CLIENT_ID = os.environ.get('SPOTIPY_CLIENT_ID', '')
+    SPOTIPY_CLIENT_SECRET = os.environ.get('SPOTIPY_CLIENT_SECRET', '')
+    # Must be registered exactly like this in every Spotify app.
+    # Default: PUBLIC_URL + /authorize, or the local address.
+    SPOTIPY_REDIRECT_URI = os.environ.get('SPOTIPY_REDIRECT_URI') or \
+        (os.environ.get('PUBLIC_URL', '').rstrip('/') + '/authorize' if os.environ.get('PUBLIC_URL')
+         else 'http://127.0.0.1:5000/authorize')
     # Least privilege: only what the app actually uses
     # (read current track / playback state, add to queue).
     SPOTIPY_PERMISSION_SCOPE = os.environ.get(

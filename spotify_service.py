@@ -4,8 +4,9 @@ import time
 
 import requests
 import spotipy
+from spotipy.cache_handler import MemoryCacheHandler
 from spotipy.exceptions import SpotifyException
-from spotipy.oauth2 import SpotifyOAuth, SpotifyOauthError
+from spotipy.oauth2 import SpotifyClientCredentials, SpotifyOAuth, SpotifyOauthError
 
 from app import app
 from cache import DbCacheHandler
@@ -17,31 +18,64 @@ SPOTIFY_ERRORS = (SpotifyException, SpotifyOauthError, requests.exceptions.Reque
 STATE_CACHE_SECONDS = 5
 
 
-def get_auth_manager(owner, state=None):
-    return SpotifyOAuth(client_id=app.config.get('SPOTIPY_CLIENT_ID'),
-                        client_secret=app.config.get('SPOTIPY_CLIENT_SECRET'),
+SPOTIFY_DASHBOARD_URL = 'https://developer.spotify.com/dashboard'
+
+
+def server_app_available():
+    """A server-wide Spotify app is configured (SPOTIPY_CLIENT_ID / SECRET)."""
+    return bool(app.config.get('SPOTIPY_CLIENT_ID') and app.config.get('SPOTIPY_CLIENT_SECRET'))
+
+
+def app_credentials(connection):
+    if connection.client_id:
+        return connection.client_id, connection.client_secret
+    return app.config.get('SPOTIPY_CLIENT_ID'), app.config.get('SPOTIPY_CLIENT_SECRET')
+
+
+def get_auth_manager(connection, state=None):
+    client_id, client_secret = app_credentials(connection)
+    return SpotifyOAuth(client_id=client_id,
+                        client_secret=client_secret,
                         redirect_uri=app.config.get('SPOTIPY_REDIRECT_URI'),
                         scope=app.config.get('SPOTIPY_PERMISSION_SCOPE'),
-                        cache_handler=DbCacheHandler(owner=owner),
+                        cache_handler=DbCacheHandler(connection),
                         state=state,
                         show_dialog=True)
 
 
-def is_connected(owner):
-    return DbCacheHandler(owner=owner).get_cached_token() is not None
+def check_app_credentials(client_id, client_secret):
+    """Ask Spotify whether client id + secret are valid.
 
-
-def get_spotify(owner):
-    """Spotify client for the owner, or None if no (valid) Spotify account is connected."""
-    auth_manager = get_auth_manager(owner)
+    Returns True (valid), False (rejected by Spotify) or None (Spotify not reachable, unknown).
+    """
     try:
+        SpotifyClientCredentials(client_id=client_id, client_secret=client_secret, requests_timeout=5,
+                                 cache_handler=MemoryCacheHandler()
+                                 ).get_access_token(as_dict=False, check_cache=False)
+        return True
+    except SpotifyOauthError:
+        return False
+    except (SpotifyException, requests.exceptions.RequestException):
+        return None
+
+
+def get_spotify(connection):
+    """Spotify client for a connection, or None if it has no (valid) token."""
+    if connection is None or not connection.is_connected:
+        return None
+    try:
+        auth_manager = get_auth_manager(connection)  # raises if no app credentials are available
         if not auth_manager.validate_token(auth_manager.get_cached_token()):
             return None
     except SPOTIFY_ERRORS:
-        app.logger.exception('Spotify token refresh failed for user %s', owner.id)
+        app.logger.exception('Spotify token refresh failed for connection %s', connection.id)
         return None
     # few retries: a guest should get an error message, not a request hanging for a minute
     return spotipy.Spotify(auth_manager=auth_manager, requests_timeout=5, retries=1)
+
+
+def get_party_spotify(party):
+    return get_spotify(party.active_connection)
 
 
 def format_track(track):
@@ -81,12 +115,16 @@ class _TTLCache:
         with self._lock:
             self._data.pop(key, None)
 
+    def clear(self):
+        with self._lock:
+            self._data.clear()
+
 
 _state_cache = _TTLCache()
 
 
 def get_party_state(party):
-    """Current track and upcoming Spotify queue of the party owner, cached for a few seconds.
+    """Current track and upcoming Spotify queue of the party's Spotify connection, cached for a few seconds.
 
     connected: host has a valid Spotify connection
     current:   formatted current track or None (nothing playing, ad, podcast)
@@ -97,7 +135,7 @@ def get_party_state(party):
         return state
 
     state = {'connected': False, 'current': None, 'queue': []}
-    spotify = get_spotify(party.owner)
+    spotify = get_party_spotify(party)
     if spotify is not None:
         state['connected'] = True
         try:
@@ -116,9 +154,14 @@ def invalidate_party_state(party):
     _state_cache.delete(party.id)
 
 
+def invalidate_all_party_states():
+    """After connection changes: which parties use which connection is not worth tracking here."""
+    _state_cache.clear()
+
+
 def queue_track(party, track_id):
-    """Add a track to the owner's Spotify queue. Returns True on success."""
-    spotify = get_spotify(party.owner)
+    """Add a track to the party's Spotify queue. Returns True on success."""
+    spotify = get_party_spotify(party)
     if spotify is None:
         return False
     try:

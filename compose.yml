@@ -20,9 +20,11 @@ services:
       - DATABASE_SERVER=mariadb
       - DATABASE_PORT=3306
       - DATABASE_PATH=spotipy
-      - SPOTIPY_CLIENT_ID=${SPOTIPY_CLIENT_ID:?set SPOTIPY_CLIENT_ID in .env}
-      - SPOTIPY_CLIENT_SECRET=${SPOTIPY_CLIENT_SECRET:?set SPOTIPY_CLIENT_SECRET in .env}
-      - SPOTIPY_REDIRECT_URI=${SPOTIPY_REDIRECT_URI:?set SPOTIPY_REDIRECT_URI in .env}
+      # optional: server-wide Spotify app, usually every host adds their own app in the dashboard
+      - SPOTIPY_CLIENT_ID=${SPOTIPY_CLIENT_ID:-}
+      - SPOTIPY_CLIENT_SECRET=${SPOTIPY_CLIENT_SECRET:-}
+      # default: PUBLIC_URL + /authorize, otherwise http://127.0.0.1:5000/authorize
+      - SPOTIPY_REDIRECT_URI=${SPOTIPY_REDIRECT_URI:-}
       - SPOTIPY_PERMISSION_SCOPE=${SPOTIPY_PERMISSION_SCOPE:-user-read-currently-playing user-read-playback-state user-modify-playback-state}
     depends_on:
       mariadb:

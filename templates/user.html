@@ -3,16 +3,15 @@
 
 {% block content %}
 
-    {% if not connected %}
+    {% if default_connection and default_connection.is_connected %}
+        {{ now_playing(current_track, 'Auf „' ~ default_connection.name ~ '“ läuft gerade nichts') }}
+    {% else %}
         <header class="now">
             <div class="now_text">
                 <strong>Spotify ist noch nicht verbunden</strong>
-                <span>Verbinde dein Spotify Premium Konto, damit Gäste Songs wünschen können.</span>
+                <span>Lege unten eine Spotify-Verbindung an, damit Gäste Songs wünschen können.</span>
             </div>
         </header>
-        <a class="btn" href="{{ auth_uri }}">Mit Spotify verbinden</a>
-    {% else %}
-        {{ now_playing(current_track, 'Auf deinem Spotify läuft gerade nichts') }}
     {% endif %}
 
     <section class="card">
@@ -26,6 +25,7 @@
                                 <span class="track_name">{{ party.display_name }}</span>
                                 <span class="track_artist">
                                     Schlüssel {{ party.party_key }}
+                                    {% if party.active_connection %} · {{ party.active_connection.name }}{% endif %}
                                     {% if not party.active %} · pausiert{% endif %}
                                 </span>
                             </span>
@@ -45,8 +45,82 @@
         </form>
     </section>
 
+    <section class="card" id="spotify">
+        <h2>Spotify-Verbindungen</h2>
+        <p class="muted">Jede Verbindung ist eine Spotify-App plus der Account, der sich damit anmeldet.
+            Der Standard wird für deine Partys genutzt, pro Party kannst du eine andere auswählen.</p>
+
+        {% if connections %}
+            <ul class="list">
+                {% for connection in connections %}
+                    <li class="item">
+                        <span class="status_dot{{ ' status_ok' if connection.is_connected }}"
+                              title="{{ 'verbunden' if connection.is_connected else 'nicht verbunden' }}"></span>
+                        <span class="track_text">
+                            <span class="track_name">{{ connection.name }}{% if connection.is_default %} <span class="badge badge_green">Standard</span>{% endif %}</span>
+                            <span class="track_artist">
+                                {% if connection.is_connected %}{{ connection.spotify_user or 'verbunden' }}{% else %}nicht verbunden{% endif %}
+                                · {{ 'Server-App' if connection.uses_server_app else 'eigene App' }}
+                            </span>
+                        </span>
+                        <a class="btn btn_small{{ ' btn_secondary' if connection.is_connected }}"
+                           href="{{ url_for('spotify_connect', connection_id=connection.id) }}">
+                            {{ 'Neu verbinden' if connection.is_connected else 'Verbinden' }}</a>
+                        {% if not connection.is_default %}
+                            <form method="post" action="{{ url_for('spotify_default', connection_id=connection.id) }}">
+                                {{ csrf() }}<button type="submit" class="btn btn_small btn_secondary">Standard</button>
+                            </form>
+                        {% endif %}
+                        <form method="post" action="{{ url_for('spotify_delete', connection_id=connection.id) }}">
+                            {{ csrf() }}<button type="submit" class="icon_btn icon_btn_danger" title="Entfernen"
+                                    data-confirm="Verbindung „{{ connection.name }}“ entfernen? Partys, die sie nutzen, fallen auf deinen Standard zurück.">✕</button>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        <details class="guide" {% if not connections %}open{% endif %}>
+            <summary>Neue Verbindung hinzufügen</summary>
+            <ol class="steps">
+                <li>Öffne das <a href="{{ dashboard_url }}" target="_blank" rel="noopener">Spotify Developer Dashboard</a>
+                    und melde dich mit dem Spotify-Account an, der auf der Party laufen soll.</li>
+                <li>Klicke auf <strong>Create app</strong>. Name und Beschreibung sind egal, z.B. „Musikwünsche“.</li>
+                <li>Trage als <strong>Redirect URI</strong> genau das hier ein:
+                    <span class="copy_row">
+                        <input type="text" value="{{ redirect_uri }}" readonly data-select-on-focus aria-label="Redirect URI">
+                        <button type="button" class="btn btn_small btn_secondary" data-copy="{{ redirect_uri }}">Kopieren</button>
+                    </span>
+                </li>
+                <li>Bei <strong>Which API/SDKs are you planning to use?</strong> den Haken bei <strong>Web API</strong> setzen und speichern.</li>
+                <li>In der App auf <strong>Settings</strong> gehen, <strong>Client ID</strong> und
+                    <strong>Client Secret</strong> („View client secret“) kopieren und hier einfügen.</li>
+            </ol>
+            <p class="muted small">Für die Warteschlange braucht der Account Spotify Premium.
+                Neue Apps laufen im Development Mode: Anmelden kann sich nur der Account, dem die App gehört,
+                oder wer dort unter <strong>User Management</strong> eingetragen ist.</p>
+
+            <form method="post" action="{{ url_for('spotify_new') }}" class="form">
+                {{ connection_form.hidden_tag() }}
+                <label>{{ connection_form.name.label.text }}
+                    {{ connection_form.name(maxlength=64, placeholder="z.B. Jans Spotify") }}</label>
+                <label>{{ connection_form.client_id.label.text }}
+                    {{ connection_form.client_id(maxlength=32, autocomplete="off", spellcheck="false") }}</label>
+                <label>{{ connection_form.client_secret.label.text }}
+                    {{ connection_form.client_secret(maxlength=32, autocomplete="off") }}</label>
+                {% if server_app %}
+                    <p class="muted small">Client ID und Secret leer lassen, um die App vom Server zu nutzen.</p>
+                {% endif %}
+                <button type="submit" class="btn">Speichern und mit Spotify verbinden</button>
+            </form>
+        </details>
+    </section>
+
     <section class="card">
         <h2>Konto</h2>
+        {% if current_user.is_admin %}
+            <p><a href="{{ url_for('admin_users') }}">Benutzer verwalten →</a></p>
+        {% endif %}
         <form method="post" action="{{ url_for('change_password') }}" class="form">
             {{ password_form.hidden_tag() }}
             <label>{{ password_form.current_password.label.text }}
@@ -57,12 +131,6 @@
                 {{ password_form.confirm_password(autocomplete="new-password") }}</label>
             <button type="submit" class="btn btn_secondary">Passwort ändern</button>
         </form>
-        {% if connected %}
-            <form method="post" action="{{ url_for('spotify_disconnect') }}" class="form">
-                {{ csrf() }}
-                <button type="submit" class="btn btn_danger" data-confirm="Spotify wirklich trennen? Gäste können dann keine Songs mehr wünschen.">Spotify trennen</button>
-            </form>
-        {% endif %}
     </section>
 
 {% endblock %}

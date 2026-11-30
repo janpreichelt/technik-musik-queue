@@ -8,7 +8,7 @@ import time
 
 from app import app, db
 from models import Party, PartyConfig, SongRequest
-from spotify_service import SPOTIFY_ERRORS, get_spotify, queue_track
+from spotify_service import SPOTIFY_ERRORS, get_party_spotify, queue_track
 
 _started = False
 _start_lock = threading.Lock()
@@ -35,7 +35,7 @@ def handle_party(party):
     if not pending:
         return
 
-    spotify = get_spotify(party.owner)
+    spotify = get_party_spotify(party)
     if spotify is None:
         return
     try:

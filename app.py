@@ -49,6 +49,9 @@ def set_security_headers(response):
     # Party keys are part of URLs, so do not leak them to other origins (e.g. Spotify image CDN)
     response.headers.setdefault('Referrer-Policy', 'same-origin')
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    if request.path.startswith(('/admin', '/user', '/manage')):
+        # pages with passwords, tokens or private settings: never store in browser/proxy caches
+        response.headers.setdefault('Cache-Control', 'no-store')
     if request.is_secure:
         response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
     return response
@@ -56,6 +59,7 @@ def set_security_headers(response):
 
 import routes  # noqa: E402,F401  (registers the guest routes)
 import host_routes  # noqa: E402,F401  (registers the host routes)
+import admin_routes  # noqa: E402,F401  (registers the admin routes)
 import auto_dj  # noqa: E402
 from models import init_database  # noqa: E402
 

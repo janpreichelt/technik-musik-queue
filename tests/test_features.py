@@ -25,12 +25,10 @@ fake.search.return_value = {'tracks': {'items': list(TRACKS.values())}}
 fake.track.side_effect = lambda tid, market=None: TRACKS[tid]
 fake.currently_playing.return_value = {'is_playing': True, 'progress_ms': 190000, 'item': track(5)}
 
-patches = [mock.patch('spotify_service.get_spotify', return_value=fake),
-           mock.patch('spotify_service.is_connected', return_value=True),
-           mock.patch('routes.get_spotify', return_value=fake),
+patches = [mock.patch('spotify_service.get_party_spotify', return_value=fake),
+           mock.patch('routes.get_party_spotify', return_value=fake),
            mock.patch('host_routes.get_spotify', return_value=fake),
-           mock.patch('host_routes.is_connected', return_value=True),
-           mock.patch('auto_dj.get_spotify', return_value=fake)]
+           mock.patch('auto_dj.get_party_spotify', return_value=fake)]
 for p in patches: p.start()
 def fresh(): spotify_service._state_cache._data.clear()
 
@@ -156,6 +154,96 @@ with app.app_context(): ok(User.query.filter_by(username='admin').first().check_
 with app.app_context():
     p = Party.query.first(); p.name = '<img src=x onerror=alert(1)>'; db.session.commit(); k = p.party_key
 ok('<img src=x' not in g.get(f'/party/{k}').text, 'party name escaped')
+
+# ---------------------------------------------------------------------------
+# spotify connections
+# ---------------------------------------------------------------------------
+from models import SpotifyConnection
+import host_routes
+def connect_new(client, name, valid=True):
+    t = csrf(client.get('/user').text)
+    with mock.patch('host_routes.check_app_credentials', return_value=valid):
+        return client.post('/spotify/new', data={'sp-name': name, 'sp-client_id': 'c'*32, 'sp-client_secret': 'd'*32, 'sp-csrf_token': t})
+r = connect_new(host, 'Falsch', valid=False)
+with app.app_context(): ok(SpotifyConnection.query.filter_by(name='Falsch').first() is None, 'invalid app credentials rejected')
+t = csrf(host.get('/user').text)
+r = host.post('/spotify/new', data={'sp-name': 'Ohne', 'sp-csrf_token': t})
+with app.app_context(): ok(SpotifyConnection.query.filter_by(name='Ohne').first() is None, 'no credentials and no server app rejected')
+t = csrf(host.get('/user').text)
+r = host.post('/spotify/new', data={'sp-name': 'Kaputt', 'sp-client_id': 'xyz', 'sp-client_secret': 'd'*32, 'sp-csrf_token': t})
+with app.app_context(): ok(SpotifyConnection.query.filter_by(name='Kaputt').first() is None, 'malformed client id rejected')
+connect_new(host, 'Jans Spotify'); connect_new(host, 'AG Spotify')
+with app.app_context():
+    admin = User.query.filter_by(username='admin').first()
+    jan = SpotifyConnection.query.filter_by(name='Jans Spotify').first(); ag = SpotifyConnection.query.filter_by(name='AG Spotify').first()
+    jan_id, ag_id = jan.id, ag.id
+    ok(jan.is_default and not ag.is_default and admin.default_connection.id == jan_id, 'first connection becomes default')
+    ok(jan.client_secret == 'd'*32 and 'd'*32 not in host.get('/user').text, 'client secret is never shown again')
+host.post(f'/spotify/{ag_id}/default', data={'csrf_token': csrf(host.get('/user').text)})
+with app.app_context(): ok(db.session.get(SpotifyConnection, ag_id).is_default and not db.session.get(SpotifyConnection, jan_id).is_default, 'switch default connection')
+
+# per party connection
+with app.app_context(): pk = Party.query.filter_by(owner_id=admin.id).first().party_key
+mp = host.get(f'/manage/{pk}').text
+ok('Standard (AG Spotify)' in mp and 'Jans Spotify' in mp, 'party settings offer own connections')
+def save_party(conn_id, client=host, key=None):
+    key = key or pk
+    t = csrf(client.get(f'/manage/{key}').text) if client is host else csrf(client.get('/user').text)
+    return client.post(f'/manage/{key}/settings', data={'party-enqueue_cooldown': '0', 'party-active': 'y',
+                       'party-spotify_connection': str(conn_id), 'party-csrf_token': t})
+save_party(jan_id)
+with app.app_context():
+    party = Party.query.filter_by(party_key=pk).first()
+    ok(party.spotify_connection_id == jan_id and party.active_connection.name == 'Jans Spotify', 'party uses selected connection')
+# someone else's connection id must be refused
+with app.app_context():
+    other_user = User.query.filter_by(username='other').first()
+    foreign = SpotifyConnection(other_user, 'Fremd', 'e'*32, 'f'*32); db.session.add(foreign); db.session.commit(); foreign_id = foreign.id
+save_party(foreign_id)
+with app.app_context(): ok(Party.query.filter_by(party_key=pk).first().spotify_connection_id == jan_id, 'foreign connection id refused')
+ok(o.get(f'/spotify/{jan_id}/connect').status_code == 404, 'foreign connect -> 404')
+ok(o.post(f'/spotify/{jan_id}/delete', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign connection delete -> 404')
+# delete used connection -> party falls back to default
+host.post(f'/spotify/{jan_id}/delete', data={'csrf_token': csrf(host.get('/user').text)})
+with app.app_context():
+    party = Party.query.filter_by(party_key=pk).first()
+    ok(party.spotify_connection_id is None and party.active_connection.name == 'AG Spotify', 'deleted connection falls back to default')
+host.post(f'/spotify/{ag_id}/delete', data={'csrf_token': csrf(host.get('/user').text)})
+with app.app_context(): ok(User.query.filter_by(username='admin').first().default_connection is None, 'last connection deleted, no default')
+
+# guide
+up = host.get('/user').text
+ok('developer.spotify.com/dashboard' in up and 'http://127.0.0.1:5000/authorize' in up, 'guide with dashboard link and redirect URI')
+
+# ---------------------------------------------------------------------------
+# admin user management
+# ---------------------------------------------------------------------------
+ok(o.get('/admin/users').status_code == 404, 'non-admin cannot see user admin')
+ok(o.post('/admin/users/new', data={'user-username': 'x', 'user-csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'non-admin cannot create users')
+a = host.get('/admin/users')
+ok(a.status_code == 200 and a.headers.get('Cache-Control') == 'no-store', 'admin page, not cached')
+r = host.post('/admin/users/new', data={'user-username': 'lena', 'user-csrf_token': csrf(a.text)})
+pw = re.search(r'name="?[^"]*"? ?value="([A-Za-z0-9_-]{16})" readonly', r.text) or re.search(r'value="([A-Za-z0-9_-]{16})" readonly', r.text)
+ok(r.status_code == 200 and pw is not None, 'new user, password shown once')
+lena = app.test_client(); t = csrf(lena.get('/login').text)
+ok(lena.post('/login', data={'username': 'lena', 'password': pw.group(1), 'csrf_token': t}).headers['Location'] == '/user', 'new user can log in')
+r = host.post('/admin/users/new', data={'user-username': 'lena', 'user-csrf_token': csrf(host.get('/admin/users').text)})
+ok(r.status_code == 400 and 'gibt es schon' in r.text, 'duplicate username refused')
+with app.app_context(): lena_id = User.query.filter_by(username='lena').first().id; admin_id = User.query.filter_by(username='admin').first().id
+r = host.post(f'/admin/users/{lena_id}/reset', data={'csrf_token': csrf(host.get('/admin/users').text)})
+pw2 = re.search(r'value="([A-Za-z0-9_-]{16})" readonly', r.text).group(1)
+with app.app_context(): ok(db.session.get(User, lena_id).check_password(pw2) and not db.session.get(User, lena_id).check_password(pw.group(1)), 'password reset')
+host.post(f'/admin/users/{admin_id}/delete', data={'csrf_token': csrf(host.get('/admin/users').text)})
+with app.app_context(): ok(db.session.get(User, admin_id) is not None, 'admin cannot delete themselves')
+# lena gets a party + connection, then is deleted
+t = csrf(lena.get('/user').text); lena.post('/party/new', data={'new-name': 'Lenas Party', 'new-csrf_token': t})
+connect_new(lena, 'Lenas Spotify')
+host.post(f'/admin/users/{lena_id}/delete', data={'csrf_token': csrf(host.get('/admin/users').text)})
+with app.app_context():
+    ok(db.session.get(User, lena_id) is None and Party.query.filter_by(name='Lenas Party').first() is None
+       and SpotifyConnection.query.filter_by(name='Lenas Spotify').first() is None, 'delete user cascades parties and connections')
+ok(host.get('/favicon.ico').status_code == 200, 'favicon.ico served')
+
 print('\nFAILED:', fails if fails else 'none')
 
 sys.exit(1 if 'fails' in globals() and fails else 0)

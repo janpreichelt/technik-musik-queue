@@ -14,7 +14,10 @@ Guests at a party scan a QR code (or enter the party key) and wish songs, which 
 - **Cooldown** per guest, pause wishes with one click
 - Guests see what's playing and what's **up next**, songs already in the queue can't be wished again
 - **Beamer view** (`/party/<key>/screen`) with QR code, current song, queue and wishlist, updates live
-- Host: change password, disconnect Spotify, regenerate a leaked party key
+- **Own login per host**, admins create users and reset passwords
+- **Spotify connections** in the dashboard: everyone adds their own Spotify app (client id + secret) and
+  account, with a step by step guide. One is the default, each party can use another one.
+- Host: change password, regenerate a leaked party key
 
 The host needs Spotify Premium (adding to the queue is a Premium feature) and an active Spotify device.
 
@@ -33,9 +36,13 @@ ADMIN_PASSWORD=
 DATABASE_PASSWORD=change-me
 DATABASE_ROOT_PASSWORD=change-me
 
-SPOTIPY_CLIENT_ID=client-id
-SPOTIPY_CLIENT_SECRET=client-secret
-SPOTIPY_REDIRECT_URI=http://127.0.0.1:5000/authorize
+# Redirect URI that every Spotify app must have registered. Default: PUBLIC_URL + /authorize,
+# otherwise http://127.0.0.1:5000/authorize
+# SPOTIPY_REDIRECT_URI=https://musik.example.de/authorize
+
+# optional server-wide Spotify app. Normally every host adds their own app in the dashboard.
+# SPOTIPY_CLIENT_ID=
+# SPOTIPY_CLIENT_SECRET=
 
 # when running behind HTTPS + a reverse proxy (Caddy, nginx, ...):
 # COOKIE_SECURE=true
@@ -52,8 +59,9 @@ docker compose up -d --build
 ```
 3. The database is initialized automatically on the first start. Without `ADMIN_PASSWORD`, get the generated password with `docker compose logs server`
 4. Login as initial user
-5. Click 'Mit Spotify verbinden' and follow the instructions
-6. Change the password under 'Konto'
+5. Change the password under 'Konto'
+6. Under 'Spotify-Verbindungen', follow the guide: create an app in the Spotify developer dashboard,
+   paste client id + secret, log in with Spotify. Other members get their own login via 'Benutzer verwalten'.
 7. Open a party via 'Verwalten', open the 'Beamer-Ansicht' on a screen and let the guests scan the QR code
 
 ## Upgrading an existing installation
@@ -65,6 +73,9 @@ docker compose up -d --build
   `ALTER USER 'spotipy'@'%' IDENTIFIED BY '<new password>';`
 - The `/init` route is gone, initialization happens on startup.
 - New database columns and tables are added automatically on startup.
+- An existing Spotify login is moved into a connection called 'Spotify' that uses the server app
+  (`SPOTIPY_CLIENT_ID`/`SECRET`). Keep those in `.env` until you've added your own app in the dashboard.
+- The first user becomes admin.
 - The Spotify permission scope was reduced to what the app needs. Remove `SPOTIPY_PERMISSION_SCOPE`
   from your `.env` and reconnect Spotify ('Verbinden') to get a token with the smaller scope.
 

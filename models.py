@@ -43,8 +43,21 @@ class User(UserMixin, db.Model):
 
     username = db.Column(db.String(32), index=True, unique=True)
     password = db.Column(db.String(255))
+    is_admin = db.Column(db.Boolean, nullable=False, default=False)
+    # legacy, only read once to migrate old tokens into SpotifyConnection
     oauth_token = db.relationship('OAuthToken', backref='user', uselist=False, cascade='all, delete-orphan')
-    parties = db.relationship('Party', back_populates='owner', order_by='Party.created_at.desc()')
+    parties = db.relationship('Party', back_populates='owner', order_by='Party.created_at.desc()',
+                              cascade='all, delete-orphan')
+    spotify_connections = db.relationship('SpotifyConnection', back_populates='owner',
+                                          order_by='SpotifyConnection.created_at.asc()',
+                                          cascade='all, delete-orphan')
+
+    @property
+    def default_connection(self):
+        for connection in self.spotify_connections:
+            if connection.is_default:
+                return connection
+        return self.spotify_connections[0] if self.spotify_connections else None
 
     def set_password(self, password):
         self.password = generate_password_hash(password, method=PASSWORD_HASH_METHOD)
@@ -54,8 +67,73 @@ class User(UserMixin, db.Model):
             return False
         return check_password_hash(self.password, password)
 
-    def __init__(self, username):
+    def __init__(self, username, is_admin=False):
         self.username = username
+        self.is_admin = is_admin
+
+
+class SpotifyConnection(db.Model):
+    """A Spotify developer app (client id/secret) plus the account that logged in with it.
+
+    Everyone in the Technik-AG has their own Spotify app, and a different account is used
+    depending on the event. A user can have several connections, one is the default for
+    their parties, and each party can pick another one.
+    """
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False, index=True)
+    owner = db.relationship('User', back_populates='spotify_connections')
+
+    name = db.Column(db.String(64), nullable=False)
+    is_default = db.Column(db.Boolean, nullable=False, default=False)
+    # empty: use the app from the server config (SPOTIPY_CLIENT_ID / SPOTIPY_CLIENT_SECRET)
+    client_id = db.Column(db.String(64))
+    client_secret = db.Column(db.String(64))
+    spotify_user = db.Column(db.String(255))  # display name of the connected Spotify account
+
+    access_token = db.Column(db.Text)
+    token_type = db.Column(db.String(32))
+    expires_in = db.Column(db.Integer)
+    expires_at = db.Column(db.Integer)
+    refresh_token = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+    def __init__(self, owner, name, client_id=None, client_secret=None):
+        self.owner = owner
+        self.name = name
+        self.client_id = client_id or None
+        self.client_secret = client_secret or None
+        self.is_default = False
+
+    @property
+    def uses_server_app(self):
+        return not self.client_id
+
+    @property
+    def is_connected(self):
+        return bool(self.refresh_token or self.access_token)
+
+    def clear_token(self):
+        self.access_token = None
+        self.token_type = None
+        self.expires_in = None
+        self.expires_at = None
+        self.refresh_token = None
+        self.spotify_user = None
+
+    def set_token(self, token_info):
+        self.access_token = token_info.get('access_token')
+        self.token_type = token_info.get('token_type')
+        self.expires_in = token_info.get('expires_in')
+        self.expires_at = token_info.get('expires_at')
+        # Spotify does not always send a new refresh token, keep the old one then
+        self.refresh_token = token_info.get('refresh_token') or self.refresh_token
+
+    def token_dict(self):
+        if not self.is_connected:
+            return None
+        return {'access_token': self.access_token, 'token_type': self.token_type,
+                'expires_in': self.expires_in, 'expires_at': self.expires_at,
+                'refresh_token': self.refresh_token}
 
 
 class Party(db.Model):
@@ -63,6 +141,9 @@ class Party(db.Model):
     owner_id = db.Column(db.Integer, db.ForeignKey('user.id'))
 
     owner = db.relationship('User', back_populates='parties')
+    # empty: the owner's default connection is used
+    spotify_connection_id = db.Column(db.Integer, db.ForeignKey('spotify_connection.id'), nullable=True)
+    spotify_connection = db.relationship('SpotifyConnection')
     party_key = db.Column(db.String(PARTY_KEY_LENGTH), unique=True, default=id_generator, index=True)
     name = db.Column(db.String(64))
     # guests can only send requests while the party is active
@@ -81,6 +162,11 @@ class Party(db.Model):
     @property
     def display_name(self):
         return self.name or 'Party {}'.format(self.party_key)
+
+    @property
+    def active_connection(self):
+        """Spotify connection this party plays on: its own, or the owner's default."""
+        return self.spotify_connection or self.owner.default_connection
 
     @property
     def uses_wishlist(self):
@@ -217,7 +303,11 @@ def create_party(owner, name=None):
 # so existing databases get these via ALTER TABLE on startup.
 # (Small enough that Alembic would be overkill.)
 _ADDED_COLUMNS = {
+    'user': {
+        'is_admin': 'BOOLEAN NOT NULL DEFAULT 0',
+    },
     'party': {
+        'spotify_connection_id': 'INTEGER NULL',
         'name': 'VARCHAR(64)',
         'active': 'BOOLEAN NOT NULL DEFAULT 1',
     },
@@ -230,13 +320,29 @@ _ADDED_COLUMNS = {
 
 def _add_missing_columns():
     inspector = db.inspect(db.engine)
+    quote = db.engine.dialect.identifier_preparer.quote  # "user" needs quoting on some databases
     for table, columns in _ADDED_COLUMNS.items():
         existing = {column['name'] for column in inspector.get_columns(table)}
         for column, ddl in columns.items():
             if column not in existing:
                 app.logger.warning('Migrating database: adding column %s.%s', table, column)
                 with db.engine.begin() as connection:
-                    connection.execute(text('ALTER TABLE {} ADD COLUMN {} {}'.format(table, column, ddl)))
+                    connection.execute(text('ALTER TABLE {} ADD COLUMN {} {}'.format(quote(table), quote(column), ddl)))
+
+
+def _migrate_oauth_tokens():
+    """Move tokens of the old one-token-per-user model into SpotifyConnection (server app)."""
+    for token in OAuthToken.query.all():
+        user = token.user
+        if user is not None and not user.spotify_connections:
+            connection = SpotifyConnection(user, 'Spotify')
+            connection.is_default = True
+            connection.set_token({'access_token': token.access_token, 'token_type': token.token_type,
+                                  'expires_in': token.expires_in, 'expires_at': token.expires_at,
+                                  'refresh_token': token.refresh_token})
+            db.session.add(connection)
+            app.logger.warning('Migrated Spotify token of user %s into a connection', user.id)
+        db.session.delete(token)
 
 
 def init_database(retries=30, delay=2):
@@ -260,6 +366,10 @@ def init_database(retries=30, delay=2):
         # every party needs a config, the rest of the code relies on it
         for party in Party.query.filter(~Party.config.has()).all():
             party.config = PartyConfig()
+        _migrate_oauth_tokens()
+        # older databases had no admin flag: the first user becomes admin
+        if User.query.first() is not None and User.query.filter_by(is_admin=True).first() is None:
+            User.query.order_by(User.id).first().is_admin = True
         db.session.commit()
 
         if db.session.query(User.id).first() is not None:
@@ -271,7 +381,7 @@ def init_database(retries=30, delay=2):
         if generated:
             password = secrets.token_urlsafe(16)
 
-        user = User(username=username)
+        user = User(username=username, is_admin=True)
         user.set_password(password)
         db.session.add(user)
         create_party(user, name='Meine Party')

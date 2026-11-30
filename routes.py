@@ -6,7 +6,7 @@ from functools import lru_cache
 from urllib.parse import urlsplit
 
 import segno
-from flask import render_template, url_for, request, redirect, flash, session, abort, jsonify
+from flask import render_template, url_for, request, redirect, flash, session, abort, jsonify, send_from_directory
 from flask_limiter.util import get_remote_address
 from flask_login import login_user, current_user, logout_user
 from flask_wtf.csrf import CSRFError
@@ -16,7 +16,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from app import app, db, limiter
 from forms import LoginForm
 from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD
-from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_spotify, format_track, queue_track)
+from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_party_spotify, format_track, queue_track)
 
 TRACK_ID_PATTERN = re.compile(r'^[0-9A-Za-z]{22}$')
 PARTY_KEY_PATTERN = re.compile(r'^[A-Z0-9]{%d}$' % PARTY_KEY_LENGTH)
@@ -154,6 +154,12 @@ def handle_rate_limit(error):
 # start page, login
 # ---------------------------------------------------------------------------
 
+@app.route('/favicon.ico')
+def favicon():
+    # some browsers ask for /favicon.ico regardless of the <link rel="icon">
+    return send_from_directory(app.static_folder, 'favicon-32.png', mimetype='image/png', max_age=86400)
+
+
 @app.route('/', methods=['GET'])
 def index():
     if 'party_key' in request.args:
@@ -237,7 +243,7 @@ def party_view(party_key):
 
 
 def search_tracks(party, search):
-    spotify = get_spotify(party.owner)
+    spotify = get_party_spotify(party)
     if spotify is None:
         return []
     try:
@@ -280,7 +286,7 @@ def party_request(party_key):
         return redirect(party_url)
 
     # Never trust track data from the form: look it up, so the explicit filter can't be bypassed.
-    spotify = get_spotify(party.owner)
+    spotify = get_party_spotify(party)
     try:
         track = format_track(spotify.track(track_id, market='from_token')) if spotify else None
     except SPOTIFY_ERRORS:

@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% from "_macros.html" import csrf %}
+
+{% block content %}
+
+    <a href="{{ url_for('user_view') }}" class="back">← Zurück</a>
+
+    {% if created %}
+        <section class="card password_box">
+            <h2>Zugangsdaten für {{ created[0] }}</h2>
+            <p class="muted">Das Passwort wird nur jetzt angezeigt. Gib es weiter, ändern kann man es danach unter „Konto“.</p>
+            <span class="copy_row">
+                <input type="text" value="{{ created[1] }}" readonly data-select-on-focus aria-label="Passwort">
+                <button type="button" class="btn btn_small btn_secondary" data-copy="{{ created[1] }}">Kopieren</button>
+            </span>
+        </section>
+    {% endif %}
+
+    <section class="card">
+        <h2>Benutzer</h2>
+        <ul class="list">
+            {% for user in users %}
+                <li class="item">
+                    <span class="track_text">
+                        <span class="track_name">{{ user.username }}{% if user.is_admin %} <span class="badge badge_green">Admin</span>{% endif %}{% if user.id == current_user.id %} <span class="muted small">(du)</span>{% endif %}</span>
+                        <span class="track_artist">{{ user.parties|length }} Partys · {{ user.spotify_connections|length }} Spotify-Verbindungen</span>
+                    </span>
+                    {% if user.id != current_user.id %}
+                        <form method="post" action="{{ url_for('admin_user_toggle_admin', user_id=user.id) }}">
+                            {{ csrf() }}<button type="submit" class="btn btn_small btn_secondary">{{ 'Admin entziehen' if user.is_admin else 'Zum Admin machen' }}</button>
+                        </form>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('admin_user_reset', user_id=user.id) }}">
+                        {{ csrf() }}<button type="submit" class="btn btn_small btn_secondary"
+                                data-confirm="Neues Passwort für {{ user.username }} erzeugen? Das alte funktioniert dann nicht mehr.">Neues Passwort</button>
+                    </form>
+                    {% if user.id != current_user.id %}
+                        <form method="post" action="{{ url_for('admin_user_delete', user_id=user.id) }}">
+                            {{ csrf() }}<button type="submit" class="icon_btn icon_btn_danger" title="Löschen"
+                                    data-confirm="{{ user.username }} mit allen Partys und Spotify-Verbindungen löschen?">✕</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+
+        <form method="post" action="{{ url_for('admin_user_new') }}" class="form new_user">
+            {{ form.hidden_tag() }}
+            <label>{{ form.username.label.text }}
+                {{ form.username(maxlength=32, autocomplete="off") }}</label>
+            {% for error in form.username.errors %}<span class="form_error">{{ error }}</span>{% endfor %}
+            <label class="checkbox">{{ form.is_admin() }} {{ form.is_admin.label.text }}</label>
+            <button type="submit" class="btn">Benutzer anlegen</button>
+        </form>
+        <p class="muted small">Das Passwort wird automatisch erzeugt und einmal angezeigt.</p>
+    </section>
+
+{% endblock %}

@@ -42,14 +42,22 @@ r = cc.post('/login?next=/user', data={'username':'admin','password':pw,'csrf_to
 ok(r.headers['Location']=='/user', 'safe next works')
 # logout needs csrf
 r = cc.post('/logout'); ok(cc.get('/user').status_code==200, 'logout without CSRF rejected')
-# authorize without/with wrong state
-with mock.patch('spotify_service.SpotifyOAuth.get_access_token') as gat:
+# authorize without/with wrong state (connection based flow)
+with mock.patch('host_routes.check_app_credentials', return_value=True):
+    t = csrf(cc.get('/user').text)
+    r = cc.post('/spotify/new', data={'sp-name': 'Test', 'sp-client_id': 'a'*32, 'sp-client_secret': 'b'*32, 'sp-csrf_token': t})
+    ok(r.headers['Location'].startswith('/spotify/') and r.headers['Location'].endswith('/connect'), 'new connection redirects to connect')
+with mock.patch('spotify_service.SpotifyOAuth.get_access_token') as gat, mock.patch('host_routes.get_spotify', return_value=None):
     cc.get('/authorize?code=attacker'); cc.get('/authorize?code=attacker&state=guess')
     ok(not gat.called, 'OAuth callback without valid state ignored')
-    html = cc.get('/user').text
-    st = re.search(r'state=([^&"]+)', html).group(1)
+    r = cc.get(r.headers['Location'])
+    st = re.search(r'state=([^&]+)', r.headers['Location']).group(1)
+    ok('client_id=' + 'a'*32 in r.headers['Location'], 'connect uses the connection app credentials')
     cc.get(f'/authorize?code=good&state={st}')
     ok(gat.called, 'OAuth callback with valid state accepted')
+    gat.reset_mock()
+    cc.get(f'/authorize?code=good&state={st}')
+    ok(not gat.called, 'OAuth state can only be used once')
 
 # party with mocked spotify
 fake = mock.MagicMock()
@@ -57,7 +65,7 @@ fake.currently_playing.return_value = {'item': None}
 fake.search.return_value = {'tracks': {'items': [{'type':'track','id':'4PTG3Z6ehGkBFwjybzWkR8','name':'<script>x</script>','artists':[],'album':{'images':[]}}]}}
 fake.queue.return_value = {'currently_playing': None, 'queue': []}
 fake.track.return_value = {'type':'track','id':'4PTG3Z6ehGkBFwjybzWkR8','name':'x','artists':[],'album':{'images':[]}}
-with mock.patch('spotify_service.get_spotify', return_value=fake), mock.patch('routes.get_spotify', return_value=fake):
+with mock.patch('spotify_service.get_party_spotify', return_value=fake), mock.patch('routes.get_party_spotify', return_value=fake):
     g = app.test_client()
     r = g.get(f'/party/{key.lower()}'); ok(r.status_code==302 and r.headers['Location'].endswith(key), 'lowercase key normalized')
     r = g.get(f'/party/{key}'); ok(r.status_code==200 and 'Gerade läuft kein Song' in r.text, 'item=None does not crash')

@@ -9,7 +9,8 @@
         <div>
             <h1>{{ party.display_name }}</h1>
             <p class="party_key">{{ party.party_key }}</p>
-            <p class="muted">{{ 'Wünsche sind offen' if party.active else 'Wünsche sind pausiert' }}</p>
+            <p class="muted">{{ 'Wünsche sind offen' if party.active else 'Wünsche sind pausiert' }}
+                {% if party.active_connection %} · läuft über {{ party.active_connection.name }}{% if party.active_connection.spotify_user %} ({{ party.active_connection.spotify_user }}){% endif %}{% endif %}</p>
             <div class="button_row">
                 <a class="btn" href="{{ url_for('party_view', party_key=party.party_key) }}" target="_blank" rel="noopener">Gäste-Seite</a>
                 <a class="btn btn_secondary" href="{{ url_for('party_screen', party_key=party.party_key) }}" target="_blank" rel="noopener">Beamer-Ansicht</a>
@@ -20,7 +21,7 @@
     </section>
 
     {% if not state.connected %}
-        <div class="flash flash_error">Spotify ist nicht verbunden. <a href="{{ url_for('user_view') }}">Jetzt verbinden</a></div>
+        <div class="flash flash_error">Für diese Party ist kein Spotify verbunden. <a href="{{ url_for('user_view') }}#spotify">Spotify-Verbindungen</a></div>
     {% endif %}
 
     {{ now_playing(state.current) }}
@@ -58,6 +59,8 @@
             {{ form.hidden_tag() }}
             <label>{{ form.name.label.text }}
                 {{ form.name(maxlength=64, placeholder="Party " ~ party.party_key) }}</label>
+            <label>{{ form.spotify_connection.label.text }}
+                {{ form.spotify_connection() }}</label>
             <label class="checkbox">{{ form.active() }} {{ form.active.label.text }}</label>
             <label>{{ form.enqueue_cooldown.label.text }}
                 {{ form.enqueue_cooldown(min=0, max=3600, inputmode="numeric") }}</label>

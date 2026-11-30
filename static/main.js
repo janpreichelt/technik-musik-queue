@@ -7,6 +7,30 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // copy buttons (redirect URI, generated passwords)
+    document.querySelectorAll('[data-copy]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var label = button.textContent;
+            var done = function () {
+                button.textContent = 'Kopiert';
+                setTimeout(function () { button.textContent = label; }, 1500);
+            };
+            // navigator.clipboard only exists on https and 127.0.0.1, fall back to the old way
+            var fallback = function () {
+                var input = button.parentElement.querySelector('input');
+                if (input) {
+                    input.select();
+                    if (document.execCommand('copy')) { done(); }
+                }
+            };
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(button.getAttribute('data-copy')).then(done, fallback);
+            } else {
+                fallback();
+            }
+        });
+    });
+
     // confirmation for destructive buttons
     document.querySelectorAll('[data-confirm]').forEach(function (button) {
         button.addEventListener('click', function (event) {

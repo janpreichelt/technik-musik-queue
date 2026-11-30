@@ -1,6 +1,6 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, BooleanField, IntegerField
-from wtforms.validators import DataRequired, Length, NumberRange, EqualTo, Optional
+from wtforms import StringField, PasswordField, BooleanField, IntegerField, SelectField
+from wtforms.validators import DataRequired, Length, NumberRange, EqualTo, Optional, Regexp
 
 
 class LoginForm(FlaskForm):
@@ -17,6 +17,8 @@ class PartyForm(FlaskForm):
     block_explicit = BooleanField('Keine Explicit-Songs')
     require_approval = BooleanField('Wünsche erst freigeben')
     allow_voting = BooleanField('Gäste dürfen abstimmen')
+    # choices are set per request: 0 = owner's default connection
+    spotify_connection = SelectField('Spotify-Konto', coerce=int, default=0)
 
 
 class NewPartyForm(FlaskForm):
@@ -29,3 +31,19 @@ class PasswordForm(FlaskForm):
     confirm_password = PasswordField('Neues Passwort wiederholen',
                                      validators=[DataRequired(), EqualTo('new_password',
                                                                          message='Passwörter stimmen nicht überein')])
+
+
+SPOTIFY_ID_VALIDATOR = Regexp(r'^[0-9a-fA-F]{32}$', message='Client ID und Secret sind 32 Zeichen lang (0-9, a-f).')
+
+
+class SpotifyConnectionForm(FlaskForm):
+    name = StringField('Name', validators=[DataRequired(), Length(max=64)])
+    client_id = StringField('Client ID', validators=[Optional(), SPOTIFY_ID_VALIDATOR])
+    client_secret = PasswordField('Client Secret', validators=[Optional(), SPOTIFY_ID_VALIDATOR])
+
+
+class NewUserForm(FlaskForm):
+    username = StringField('Benutzername', validators=[DataRequired(), Length(max=32),
+                                                        Regexp(r'^[A-Za-z0-9._-]+$',
+                                                               message='Nur Buchstaben, Zahlen, . _ -')])
+    is_admin = BooleanField('Admin (darf Benutzer verwalten)')

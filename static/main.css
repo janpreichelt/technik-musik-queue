@@ -608,3 +608,84 @@ body.screen .page {
         flex-direction: column;
     }
 }
+
+/* spotify connections, admin */
+.btn_small {
+    padding: 6px 14px;
+    font-size: 0.85rem;
+}
+
+.badge_green {
+    background-color: var(--green);
+    color: #000;
+}
+
+.status_dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--danger);
+    flex-shrink: 0;
+}
+
+.status_dot.status_ok {
+    background-color: var(--green);
+}
+
+.guide {
+    margin-top: 16px;
+    border-top: 1px solid #3e3e3e;
+    padding-top: 12px;
+}
+
+.guide summary {
+    cursor: pointer;
+    color: var(--green);
+    font-weight: bold;
+}
+
+.steps {
+    padding-left: 1.3em;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.copy_row {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+    align-items: center;
+}
+
+.copy_row input {
+    font-family: Consolas, "Liberation Mono", monospace;
+    font-size: 0.9rem;
+}
+
+select {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #3e3e3e;
+    border-radius: var(--radius);
+    background-color: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 1rem;
+}
+
+.password_box {
+    border-left: 4px solid var(--green);
+}
+
+.new_user {
+    margin-top: 16px;
+    border-top: 1px solid #3e3e3e;
+    padding-top: 16px;
+}
+
+@media (max-width: 520px) {
+    .list .item {
+        flex-wrap: wrap;
+    }
+}
