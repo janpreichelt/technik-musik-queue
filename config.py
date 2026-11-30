@@ -41,6 +41,15 @@ class Config(object):
     # Only set this if a proxy is actually in front, otherwise clients can spoof their IP.
     TRUSTED_PROXIES = _env_int('TRUSTED_PROXIES', 0)
 
+    # Public address guests use, e.g. https://musik.example.de. Used for the QR code.
+    # If empty, the address of the current request is used.
+    PUBLIC_URL = os.environ.get('PUBLIC_URL', '')
+
+    # Auto-DJ: queues the most voted wish shortly before the current song ends (voting parties only)
+    AUTO_DJ_ENABLED = _env_bool('AUTO_DJ_ENABLED', True)
+    AUTO_DJ_INTERVAL = _env_int('AUTO_DJ_INTERVAL', 10)  # seconds between checks
+    AUTO_DJ_LEAD_TIME = _env_int('AUTO_DJ_LEAD_TIME', 30)  # queue the wish this many seconds before the end
+
     # Rate limiting
     RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI', 'memory://')
     RATELIMIT_LOGIN = os.environ.get('RATELIMIT_LOGIN', '10 per minute;50 per hour')

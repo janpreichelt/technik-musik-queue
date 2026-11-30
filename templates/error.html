@@ -2,11 +2,11 @@
 
 {% block content %}
 
-    <header class="current_container">
-        <div class="current_text_container">
-            <p>{{ message }}</p>
+    <header class="now">
+        <div class="now_text">
+            <strong>{{ message }}</strong>
         </div>
     </header>
-    <a class="result alt_result" href="{{ url_for('index') }}">Zur Startseite</a>
+    <a class="btn" href="{{ url_for('index') }}">Zur Startseite</a>
 
 {% endblock %}

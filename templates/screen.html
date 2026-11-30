@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block body_class %}screen{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='screen.js') }}" defer></script>{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+    {% set url = public_party_url(party) %}
+    <div class="screen_layout" data-state-url="{{ url_for('party_state', party_key=party.party_key) }}">
+        <section class="screen_now">
+            <img id="now-cover" class="screen_cover" alt=""
+                 {% if state.current and state.current.coverart %}src="{{ state.current.coverart }}"{% else %}hidden{% endif %}>
+            <div>
+                <span class="label">Läuft gerade</span>
+                <h1 id="now-name">{{ state.current.name if state.current else 'Gerade läuft kein Song' }}</h1>
+                <p id="now-artist">{{ state.current.artist if state.current else '' }}</p>
+            </div>
+        </section>
+
+        <aside class="screen_join">
+            <img src="{{ qr_data_uri(url) }}" alt="QR-Code" class="screen_qr">
+            <p>Songs wünschen</p>
+            <p class="party_key">{{ party.party_key }}</p>
+            <p id="paused" class="muted" {% if party.active %}hidden{% endif %}>Wünsche pausiert</p>
+        </aside>
+
+        <section class="screen_lists">
+            <div>
+                <h2>Als Nächstes</h2>
+                <ol id="queue" class="screen_list">
+                    {% for track in state.queue %}<li><strong>{{ track.name }}</strong> <span>{{ track.artist }}</span></li>{% endfor %}
+                </ol>
+            </div>
+            <div id="wishes-block" {% if not state.wishes %}hidden{% endif %}>
+                <h2>Wunschliste</h2>
+                <ol id="wishes" class="screen_list">
+                    {% for wish in state.wishes %}<li><em>▲ {{ wish.votes }}</em> <strong>{{ wish.name }}</strong> <span>{{ wish.artist }}</span></li>{% endfor %}
+                </ol>
+            </div>
+        </section>
+    </div>
+{% endblock %}

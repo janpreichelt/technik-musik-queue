@@ -2,25 +2,17 @@
 
 {% block content %}
 
-    <header class="current_container">
-        <div class="current_text_container">
-            <p>Trete einer Party bei, um die Musik zu steuern</p>
+    <header class="now">
+        <div class="now_text">
+            <strong>Musikwünsche</strong>
+            <span>Gib den Party-Schlüssel ein, um dir Songs zu wünschen.</span>
         </div>
     </header>
-    <div class="search_container">
-        <form method="get">
-            <label>
-                <input placeholder="Party Schlüssel" class="search_box party_key_box" name="party_key" type="text"
-                       maxlength="6" autocapitalize="characters" data-select-on-focus autocomplete="off" required>
-            </label>
-        </form>
-    </div>
-    {% with messages = get_flashed_messages() %}
-        {% if messages %}
-            {% for message in messages %}
-                <div class="result alt_result">{{ message }}</div>
-            {% endfor %}
-        {% endif %}
-    {% endwith %}
+    <form method="get" class="search">
+        <input placeholder="Party-Schlüssel" class="key_input" name="party_key" type="text"
+               maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false"
+               data-select-on-focus required aria-label="Party-Schlüssel">
+        <button type="submit" class="btn">Los</button>
+    </form>
 
 {% endblock %}

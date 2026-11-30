@@ -2,24 +2,36 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>{{ title }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1DB954">
+    <title>{{ title }}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
     <script src="{{ url_for('static', filename='main.js') }}" defer></script>
+    {% block head %}{% endblock %}
 </head>
-<body>
-{% block content %}{% endblock %}
+<body class="{% block body_class %}{% endblock %}">
+{% block header %}{% endblock %}
+<main class="page">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="flash flash_{{ category if category in ('success', 'error', 'info') else 'info' }}">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+</main>
+{% block footer %}
 <footer class="footer">
     {% if not current_user.is_authenticated %}
-        <p>anonym</p>
+        <a href="{{ url_for('index') }}">Musikwünsche</a>
         <a href="{{ url_for('login') }}">Veranstalter? Hier anmelden</a>
     {% else %}
         <a href="{{ url_for('user_view') }}">{{ current_user.username }}</a>
         <form method="post" action="{{ url_for('logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit">Abmelden</button>
+            <button type="submit" class="link_button">Abmelden</button>
         </form>
     {% endif %}
 </footer>
+{% endblock %}
 </body>
 </html>
