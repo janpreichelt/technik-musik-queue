@@ -52,6 +52,9 @@ DATABASE_ROOT_PASSWORD=change-me
 # PUBLIC_URL=https://musik.example.de
 
 # AUTO_DJ_ENABLED=true
+
+# country for search results (only tracks playable there), default DE
+# SPOTIFY_MARKET=DE
 ```
 2. run compose.yml
 ```bash

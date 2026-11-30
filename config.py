@@ -83,6 +83,10 @@ class Config(object):
     SPOTIPY_REDIRECT_URI = os.environ.get('SPOTIPY_REDIRECT_URI') or \
         (os.environ.get('PUBLIC_URL', '').rstrip('/') + '/authorize' if os.environ.get('PUBLIC_URL')
          else 'http://127.0.0.1:5000/authorize')
+    # Country for search and track lookups, so only tracks playable there are offered.
+    # A fixed code instead of market=from_token: that needs the extra scope user-read-private.
+    SPOTIFY_MARKET = os.environ.get('SPOTIFY_MARKET', 'DE').strip().upper() or 'DE'
+
     # Least privilege: only what the app actually uses
     # (read current track / playback state, add to queue).
     SPOTIPY_PERMISSION_SCOPE = os.environ.get(

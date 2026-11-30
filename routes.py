@@ -247,8 +247,9 @@ def search_tracks(party, search):
     if spotify is None:
         return []
     try:
-        # market=from_token: only tracks that are playable for the host's account
-        items = spotify.search(q=search, limit=SEARCH_RESULTS, type='track', market='from_token')['tracks']['items']
+        # market: only tracks that are playable in that country (Spotify allows max. 10 results per search)
+        items = spotify.search(q=search, limit=SEARCH_RESULTS, type='track',
+                               market=app.config['SPOTIFY_MARKET'])['tracks']['items']
     except SPOTIFY_ERRORS:
         app.logger.exception('Spotify search failed for party %s', party.id)
         flash('Suche ist gerade nicht möglich, bitte versuche es später erneut.', 'error')
@@ -288,7 +289,7 @@ def party_request(party_key):
     # Never trust track data from the form: look it up, so the explicit filter can't be bypassed.
     spotify = get_party_spotify(party)
     try:
-        track = format_track(spotify.track(track_id, market='from_token')) if spotify else None
+        track = format_track(spotify.track(track_id, market=app.config['SPOTIFY_MARKET'])) if spotify else None
     except SPOTIFY_ERRORS:
         track = None
     if track is None:
