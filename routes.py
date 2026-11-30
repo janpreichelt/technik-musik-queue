@@ -17,7 +17,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app import app, db, limiter
 from forms import LoginForm
-from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD, THEMES, DEFAULT_THEME
+from models import User, Party, SongRequest, Vote, PARTY_KEY_LENGTH, PASSWORD_HASH_METHOD, THEMES, THEME_COLORS, DEFAULT_THEME
 from spotify_service import (SPOTIFY_ERRORS, get_party_state, get_party_spotify, format_track, queue_track,
                              upcoming_tracks)
 
@@ -100,7 +100,7 @@ def qr_data_uri(url):
 
 @app.context_processor
 def template_helpers():
-    return {'public_party_url': public_party_url, 'qr_data_uri': qr_data_uri, 'page_theme': page_theme()}
+    return {'public_party_url': public_party_url, 'qr_data_uri': qr_data_uri, 'page_theme': page_theme(), 'theme_colors': THEME_COLORS}
 
 
 def page_theme():

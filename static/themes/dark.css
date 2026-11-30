@@ -15,120 +15,196 @@
 }
 
 body.theme-dark {
-    --green: #ededef;          /* primary actions are white here */
+    --green: #ededef;
     --green-dark: #cfcfd3;
-    --bg: #0c0c0d;
-    --card: #121214;
-    --card-hover: #1a1a1d;
+    --bg: #0e0e0f;
+    --card: #141415;
+    --card-hover: #1b1b1d;
+    --raised: #1d1d20;
     --text: #ededef;
     --muted: #8a8a8f;
-    --danger: #ff5f5f;
-    --radius: 16px;
+    --faint: #5f5f64;
+    --danger: #ff6b6b;
+    --radius: 12px;
     --shadow: none;
     --line: #232326;
-    --live: #4cd38a;
-    --wish: #f5c84c;
+    --line-strong: #2e2e33;
+    /* accent dots like the reference: yellow, green, blue, pink, purple */
+    --dot-yellow: #f5c84c;
+    --dot-green: #4cd38a;
+    --dot-blue: #6b8cff;
+    --dot-pink: #ff6b9a;
+    --dot-purple: #a78bfa;
     --mono: "Geist Mono", ui-monospace, monospace;
     font-family: "Geist", system-ui, sans-serif;
-    background: radial-gradient(circle at 20% -10%, #1f1f22 0, var(--bg) 55%) fixed;
+    font-size: 15px;
+    background: radial-gradient(circle at 15% -20%, #262628 0, var(--bg) 50%) fixed;
 }
 
-.theme-dark a { color: #b4b4b8; }
-.theme-dark h1 { font-weight: 500; letter-spacing: -0.02em; }
+.theme-dark a { color: var(--text); text-decoration-color: var(--faint); }
+.theme-dark h1 { font-weight: 400; letter-spacing: -0.025em; font-size: 2rem; }
+.theme-dark .muted { color: var(--muted); }
 
-/* cards and section titles as mono labels */
-.theme-dark .card { border: 1px solid var(--line); }
-.theme-dark .card h2,
+/* cards: hairline border, radius 12, roomy padding */
+.theme-dark .card {
+    border: 1px solid var(--line);
+    padding: 24px;
+}
+/* card titles are small grey sans like "Revenue", data bits stay mono */
+.theme-dark .card h2 {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--muted);
+    letter-spacing: 0;
+    margin-bottom: 16px;
+}
 .theme-dark .label {
     font-family: var(--mono);
     font-size: 0.75rem;
-    font-weight: 400;
-    color: #6e6e73;
+    color: var(--muted);
     text-transform: none;
     letter-spacing: 0;
+    opacity: 1;
 }
 
-/* now playing: dark card with a glowing "live" dot instead of the green block */
+/* now playing */
 .theme-dark .now {
     background: var(--card);
     border: 1px solid var(--line);
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+    padding: 20px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
-.theme-dark .now_text { text-shadow: none; }
-.theme-dark .now_text strong { font-weight: 500; }
-/* nested corners: card 16 (gap 16) -> rows 8 (gap 8) -> covers 4; now playing 16 (gap 16) -> cover 6 */
+.theme-dark .now_text { text-shadow: none; gap: 4px; }
+.theme-dark .now_text strong { font-weight: 400; font-size: 1.6rem; letter-spacing: -0.02em; }
+.theme-dark .now_text span { color: var(--muted); }
+.theme-dark .now_cover { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
+
+/* nested corners: card 12 (pad 24) -> rows 8 (pad 8) -> covers 4; now playing 12 (pad 20) -> cover 6;
+   controls inside cards 8 */
 .theme-dark .item_main,
 .theme-dark .item_link,
 .theme-dark .item { border-radius: 8px; }
 .theme-dark .cover { border-radius: 4px; }
 .theme-dark .now_cover { border-radius: 6px; }
-.theme-dark .now_cover { box-shadow: 0 10px 30px rgba(245, 200, 76, 0.18); }
+.theme-dark .track_artist { color: var(--muted); }
 
-/* buttons */
-.theme-dark .btn { border-radius: 10px; color: #0c0c0d; font-weight: 500; }
-.theme-dark .btn_secondary { background: #1c1c1f; color: var(--text); border: 1px solid #2a2a2e; }
-.theme-dark .btn_secondary:hover { background: #242428; }
-.theme-dark .btn_danger { background: transparent; color: var(--danger); border: 1px solid rgba(255, 95, 95, 0.5); }
-.theme-dark .btn_danger:hover { background: rgba(255, 95, 95, 0.12); color: var(--danger); }
-.theme-dark .icon_btn { background: #1c1c1f; color: var(--live); border: 1px solid #2a2a2e; }
-.theme-dark .icon_btn_danger { color: #b4b4b8; }
-.theme-dark .item_action { color: var(--text); font-weight: 500; }
+/* list rows like the sidebar nav: quiet, highlight on hover */
+.theme-dark .item_main:hover,
+.theme-dark .item_link:hover,
+.theme-dark .item_main:focus-visible,
+.theme-dark .item_link:focus-visible {
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.theme-dark .item_action { color: var(--muted); font-weight: 400; }
+.theme-dark .item_main:hover .item_action,
+.theme-dark .item_link:hover .item_action { color: var(--text); }
 
-/* votes and badges */
+/* buttons: raised grey with a hairline, no white blocks */
+.theme-dark .btn {
+    border-radius: 8px;
+    padding: 9px 18px;
+    background: var(--raised);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    font-weight: 500;
+}
+.theme-dark .btn:hover { background: #26262a; }
+.theme-dark .btn_secondary { background: transparent; border-color: var(--line); }
+.theme-dark .btn_secondary:hover { background: var(--raised); }
+.theme-dark .btn_danger { background: transparent; color: var(--danger); border-color: rgba(255, 107, 107, 0.4); }
+.theme-dark .btn_danger:hover { background: rgba(255, 107, 107, 0.1); color: var(--danger); }
+.theme-dark .icon_btn {
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--dot-green);
+    border: 1px solid var(--line-strong);
+    font-weight: 500;
+}
+.theme-dark .icon_btn_danger { color: var(--muted); }
+.theme-dark .icon_btn_danger:hover { color: var(--text); }
+
+/* votes: mono numbers, the own vote turns green like "+12%" */
 .theme-dark .vote,
 .theme-dark .vote_count {
     font-family: var(--mono);
-    border-radius: 10px;
-    border: 1px solid #2a2a2e;
-    background: #1c1c1f;
-    color: #b4b4b8;
+    font-weight: 400;
+    font-size: 0.85rem;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: var(--raised);
+    color: var(--muted);
 }
 .theme-dark .vote_count { background: transparent; border-color: transparent; }
 .theme-dark .vote.voted {
-    background: rgba(76, 211, 138, 0.12);
-    color: var(--live);
-    border-color: rgba(76, 211, 138, 0.4);
-    box-shadow: 0 0 14px rgba(76, 211, 138, 0.18);
-}
-.theme-dark .badge { background: #2a2a2e; color: #b4b4b8; font-family: var(--mono); }
-.theme-dark .badge_green {
-    background: transparent;
-    color: var(--wish);
-    border: 1px solid rgba(245, 200, 76, 0.4);
+    background: var(--raised);
+    color: var(--dot-green);
+    border-color: rgba(76, 211, 138, 0.35);
 }
 
-/* form fields */
+/* badges: small mono chips; only "Wunsch" gets a colour (yellow, like the plan dots) */
+.theme-dark .badge {
+    font-family: var(--mono);
+    font-weight: 400;
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--raised);
+    color: var(--muted);
+    border: 1px solid var(--line-strong);
+}
+.theme-dark .badge_green { background: var(--raised); color: var(--text); }
+.theme-dark .badge_wish {
+    background: rgba(245, 200, 76, 0.08);
+    color: var(--dot-yellow);
+    border-color: rgba(245, 200, 76, 0.3);
+}
+
+/* form fields like the search box */
 .theme-dark input[type="text"],
 .theme-dark input[type="search"],
 .theme-dark input[type="password"],
 .theme-dark input[type="number"],
 .theme-dark select {
-    background: #111113;
-    border: 1px solid var(--line);
-    border-radius: 10px;
+    background: #111112;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 10px 14px;
 }
+.theme-dark input::placeholder { color: var(--faint); }
 .theme-dark input:focus-visible,
-.theme-dark select:focus-visible { outline: 2px solid #5b9cff; }
-.theme-dark input[type="checkbox"] { accent-color: var(--live); }
+.theme-dark select:focus-visible { outline: 2px solid var(--dot-blue); outline-offset: 0; }
+.theme-dark input[type="checkbox"] { accent-color: var(--text); }
+.theme-dark .form label { color: var(--muted); font-size: 0.875rem; }
+.theme-dark .form label.checkbox { color: var(--text); font-size: 1rem; }
 
 /* misc */
-.theme-dark .flash { border: 1px solid var(--line); border-left-width: 4px; }
-.theme-dark .flash_success { border-left-color: var(--live); }
+.theme-dark .flash { border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; }
+.theme-dark .flash_success { border-left-color: var(--dot-green); }
+.theme-dark .flash_error { border-left-color: var(--danger); }
 .theme-dark .party_key { font-family: var(--mono); font-weight: 500; }
-.theme-dark .status_dot.status_ok { background: var(--live); box-shadow: 0 0 8px var(--live); }
-.theme-dark .guide summary { color: var(--text); }
+/* status: a small plain dot like the plan list, no glow */
+.theme-dark .status_dot { width: 7px; height: 7px; background: var(--danger); }
+.theme-dark .status_dot.status_ok { background: var(--dot-green); box-shadow: none; }
+.theme-dark .guide,
+.theme-dark .form_section { border-top-color: var(--line); }
+.theme-dark .guide summary { color: var(--text); font-weight: 500; }
 .theme-dark .footer { background: linear-gradient(transparent, var(--bg) 40%); }
+.theme-dark .back,
+.theme-dark .footer a { color: var(--muted); }
 
 /* beamer view */
 .theme-dark .screen_now { background: var(--card); border: 1px solid var(--line); }
-.theme-dark .screen_now h1 { text-shadow: none; }
+.theme-dark .screen_now h1 { text-shadow: none; font-weight: 400; letter-spacing: -0.02em; }
+.theme-dark .screen_now p { color: var(--muted); }
 .theme-dark .screen_join { border: 1px solid var(--line); }
-.theme-dark .screen_lists h2 { font-family: var(--mono); font-weight: 400; color: #6e6e73; }
-.theme-dark .screen_list em { color: var(--wish); }
-.theme-dark .screen_list .screen_votes { color: var(--live); }
+.theme-dark .screen_lists h2 { font-weight: 400; color: var(--muted); }
+.theme-dark .screen_list em { color: var(--dot-yellow); }
+.theme-dark .screen_list .screen_votes { color: var(--dot-green); font-family: var(--mono); }
 .theme-dark .screen_thumb { border-radius: 6px; }
 .theme-dark .screen_cover,
-.theme-dark .screen_qr { border-radius: 6px; } /* box 16, gap ~3vh */
+.theme-dark .screen_qr { border-radius: 6px; } /* box 12, gap ~3vh */
 .theme-dark .screen_now .label { font-size: 2.2vh; }
 
 /* "Läuft gerade": a small equalizer in the label colour instead of a status dot */

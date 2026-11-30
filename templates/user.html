@@ -127,7 +127,7 @@
             {{ theme_form.theme() }}
             <button type="submit" class="btn btn_secondary">Design übernehmen</button>
         </form>
-        <form method="post" action="{{ url_for('change_password') }}" class="form">
+        <form method="post" action="{{ url_for('change_password') }}" class="form form_section">
             {{ password_form.hidden_tag() }}
             <label>{{ password_form.current_password.label.text }}
                 {{ password_form.current_password(autocomplete="current-password") }}</label>

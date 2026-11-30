@@ -345,7 +345,13 @@ ok(g.get('/static/themes/dark.css').status_code == 200 and g.get('/static/fonts/
 with app.app_context():
     db.session.execute(db.text("UPDATE party SET theme='gone' WHERE party_key=:k"), {'k': tkey}); db.session.commit()
 ok('themes/gone.css' not in g.get(f'/party/{tkey}').text, 'unknown theme in the database falls back to default')
+host.post(f'/manage/{tkey}/settings', data={'party-enqueue_cooldown': '0', 'party-active': 'y', 'party-theme': 'synthwave',
+          'party-spotify_connection': '0', 'party-csrf_token': csrf(host.get(f'/manage/{tkey}').text)})
+gp = g.get(f'/party/{tkey}').text
+ok('themes/synthwave.css' in gp and 'theme-synthwave' in gp and '#14002e' in gp, 'synthwave theme served')
+ok(g.get('/static/fonts/Monoton-Regular.woff2').status_code == 200, 'synthwave font served')
 
 print('\nFAILED:', fails if fails else 'none')
 
 sys.exit(1 if 'fails' in globals() and fails else 0)
+

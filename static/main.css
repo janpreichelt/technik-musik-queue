@@ -402,6 +402,12 @@ input[type="checkbox"] {
     align-self: flex-start;
 }
 
+.form_section {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid #3e3e3e;
+}
+
 .form_error {
     color: var(--danger);
 }

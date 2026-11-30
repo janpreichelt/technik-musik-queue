@@ -1,0 +1,273 @@
+/* Theme "Synthwave": purple night, neon pink and cyan, sharp edges, a glowing grid floor.
+   Loaded after main.css on pages whose theme is "synthwave" (body.theme-synthwave).
+   All corners are square (radius 0), so nested corners are concentric by default. */
+@font-face {
+    font-family: "Rajdhani";
+    src: url("../fonts/Rajdhani-500.woff2") format("woff2");
+    font-weight: 400 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Rajdhani";
+    src: url("../fonts/Rajdhani-700.woff2") format("woff2");
+    font-weight: 700 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Monoton";
+    src: url("../fonts/Monoton-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-display: swap;
+}
+
+body.theme-synthwave {
+    --green: #ff2bd6;          /* primary accent is neon pink here */
+    --green-dark: #e01fbd;
+    --pink: #ff2bd6;
+    --cyan: #36f9f6;
+    --sun: #ffd84a;
+    --orange: #ff8c2b;
+    --bg: #14002e;
+    --card: rgba(20, 0, 46, 0.72);
+    --card-hover: rgba(54, 249, 246, 0.08);
+    --text: #ffd9f5;
+    --muted: #c79be8;
+    --danger: #ff5f7a;
+    --radius: 0;
+    --shadow: none;
+    font-family: "Rajdhani", system-ui, sans-serif;
+    font-weight: 500;
+    font-size: 1.05rem;
+    background: linear-gradient(180deg, #14002e 0%, #2b0a52 55%, #14002e 100%) fixed;
+}
+
+/* grid floor fading in from the bottom edge, behind everything */
+body.theme-synthwave::before {
+    content: "";
+    position: fixed;
+    left: -50%;
+    right: -50%;
+    bottom: 0;
+    height: 45vh;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        linear-gradient(transparent 0 92%, var(--pink) 93%) 0 0 / 100% 36px,
+        linear-gradient(90deg, transparent 0 96%, var(--pink) 97%) 0 0 / 56px 100%;
+    opacity: 0.22;
+    transform: perspective(320px) rotateX(55deg);
+    transform-origin: bottom;
+    -webkit-mask-image: linear-gradient(transparent, #000 70%);
+    mask-image: linear-gradient(transparent, #000 70%);
+}
+
+.theme-synthwave a { color: var(--cyan); }
+.theme-synthwave h1 {
+    font-family: "Monoton", "Rajdhani", sans-serif;
+    font-weight: 400;
+    color: var(--sun);
+    text-shadow: 0 0 10px var(--orange);
+    letter-spacing: 0.02em;
+}
+.theme-synthwave .muted { color: var(--muted); }
+
+/* labels and section titles */
+.theme-synthwave .label {
+    color: var(--cyan);
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+.theme-synthwave .card h2 {
+    color: var(--sun);
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-shadow: 0 0 8px var(--orange);
+}
+
+/* cards */
+.theme-synthwave .card {
+    background: var(--card);
+    border: 1px solid rgba(54, 249, 246, 0.35);
+}
+
+/* now playing: neon pink frame instead of the green block */
+.theme-synthwave .now {
+    background: var(--card);
+    border: 2px solid var(--pink);
+    box-shadow: 0 0 18px rgba(255, 43, 214, 0.6), inset 0 0 12px rgba(255, 43, 214, 0.25);
+}
+.theme-synthwave .now_text { text-shadow: none; }
+.theme-synthwave .now_text strong {
+    color: #fff;
+    font-size: 1.3em;
+    text-shadow: 0 0 8px var(--pink);
+}
+.theme-synthwave .now_text span { color: var(--cyan); }
+.theme-synthwave .now_cover { box-shadow: 0 0 24px rgba(255, 140, 43, 0.7); }
+
+/* square corners everywhere (outer 0, so every inner corner is 0 too) */
+.theme-synthwave .item,
+.theme-synthwave .item_main,
+.theme-synthwave .item_link,
+.theme-synthwave .cover,
+.theme-synthwave .now_cover,
+.theme-synthwave .badge,
+.theme-synthwave .btn,
+.theme-synthwave .icon_btn,
+.theme-synthwave .vote,
+.theme-synthwave .vote_count,
+.theme-synthwave .flash,
+.theme-synthwave .qr img,
+.theme-synthwave input,
+.theme-synthwave select { border-radius: 0; }
+
+.theme-synthwave .cover { box-shadow: 0 0 10px rgba(255, 43, 214, 0.55); }
+.theme-synthwave .track_name { font-weight: 700; }
+.theme-synthwave .track_artist { color: var(--muted); }
+
+/* buttons */
+.theme-synthwave .btn {
+    background: linear-gradient(90deg, var(--pink), var(--orange));
+    color: #14002e;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.theme-synthwave .btn:hover { background: linear-gradient(90deg, #ff5fe0, #ffa552); }
+.theme-synthwave .btn_secondary {
+    background: transparent;
+    color: var(--cyan);
+    border: 2px solid var(--cyan);
+}
+.theme-synthwave .btn_secondary:hover { background: rgba(54, 249, 246, 0.12); }
+.theme-synthwave .btn_danger {
+    background: transparent;
+    color: var(--danger);
+    border: 2px solid var(--danger);
+}
+.theme-synthwave .btn_danger:hover { background: rgba(255, 95, 122, 0.15); color: var(--danger); }
+.theme-synthwave .icon_btn { background: var(--cyan); color: #14002e; }
+.theme-synthwave .icon_btn_danger { background: transparent; color: var(--text); border: 1px solid var(--muted); }
+.theme-synthwave .item_action { color: var(--pink); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.theme-synthwave .link_button { color: var(--muted); }
+
+/* votes and badges */
+.theme-synthwave .vote,
+.theme-synthwave .vote_count {
+    border: 2px solid var(--pink);
+    color: var(--pink);
+    font-weight: 700;
+}
+.theme-synthwave .vote_count { border-color: transparent; }
+.theme-synthwave .vote.voted {
+    background: var(--pink);
+    color: #14002e;
+    box-shadow: 0 0 12px rgba(255, 43, 214, 0.6);
+}
+.theme-synthwave .badge {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--muted);
+}
+.theme-synthwave .badge_green { color: var(--cyan); border-color: var(--cyan); }
+
+/* form fields */
+.theme-synthwave input[type="text"],
+.theme-synthwave input[type="search"],
+.theme-synthwave input[type="password"],
+.theme-synthwave input[type="number"],
+.theme-synthwave select {
+    background: rgba(20, 0, 46, 0.85);
+    border: 2px solid var(--cyan);
+    color: #fff;
+}
+.theme-synthwave input::placeholder { color: var(--muted); }
+.theme-synthwave input:focus-visible,
+.theme-synthwave select:focus-visible {
+    outline: none;
+    box-shadow: 0 0 12px var(--cyan);
+}
+.theme-synthwave input[type="checkbox"] { accent-color: var(--pink); }
+.theme-synthwave .form label { color: var(--muted); }
+.theme-synthwave .form label.checkbox { color: var(--text); }
+
+/* misc */
+.theme-synthwave .flash { background: var(--card); border: 1px solid rgba(54, 249, 246, 0.35); border-left-width: 4px; }
+.theme-synthwave .flash_success { border-left-color: var(--cyan); }
+.theme-synthwave .flash_error { border-left-color: var(--danger); }
+.theme-synthwave .party_key {
+    color: var(--cyan);
+    text-shadow: 0 0 10px var(--cyan);
+}
+.theme-synthwave .status_dot.status_ok { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.theme-synthwave .guide,
+.theme-synthwave .form_section { border-top-color: rgba(54, 249, 246, 0.35); }
+.theme-synthwave .guide summary { color: var(--text); }
+.theme-synthwave .footer { background: linear-gradient(transparent, #14002e 40%); }
+
+/* beamer view */
+.theme-synthwave .screen_now {
+    background: var(--card);
+    border: 3px solid var(--pink);
+    box-shadow: 0 0 30px rgba(255, 43, 214, 0.6), inset 0 0 20px rgba(255, 43, 214, 0.25);
+}
+.theme-synthwave .screen_now h1 {
+    font-family: "Rajdhani", sans-serif;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 0 12px var(--pink);
+}
+.theme-synthwave .screen_now p { color: var(--cyan); }
+.theme-synthwave .screen_now .label { font-size: 2.2vh; }
+.theme-synthwave .screen_join {
+    background: var(--card);
+    border: 3px solid var(--cyan);
+    box-shadow: 0 0 24px rgba(54, 249, 246, 0.45);
+}
+.theme-synthwave .screen_lists h2 {
+    color: var(--sun);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-shadow: 0 0 10px var(--orange);
+}
+.theme-synthwave .screen_cover,
+.theme-synthwave .screen_qr,
+.theme-synthwave .screen_thumb { border-radius: 0; }
+.theme-synthwave .screen_cover { box-shadow: 0 0 30px rgba(255, 140, 43, 0.7); }
+.theme-synthwave .screen_thumb { box-shadow: 0 0 10px rgba(255, 43, 214, 0.55); }
+.theme-synthwave .screen_list em { color: var(--cyan); }
+.theme-synthwave .screen_list .screen_votes { color: var(--pink); }
+
+/* "Läuft gerade": equalizer bars in cyan */
+.theme-synthwave .eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 0.8em;
+    margin-right: 0.5em;
+}
+.theme-synthwave .eq i {
+    width: 3px;
+    height: 100%;
+    background: currentColor;
+    box-shadow: 0 0 6px currentColor;
+    transform-origin: bottom;
+    animation: synth-eq 1s ease-in-out infinite;
+}
+.theme-synthwave .eq i:nth-child(2) { animation-delay: -0.35s; }
+.theme-synthwave .eq i:nth-child(3) { animation-delay: -0.7s; }
+.theme-synthwave .screen_now .eq { gap: 0.3vh; }
+.theme-synthwave .screen_now .eq i { width: 0.45vh; }
+@keyframes synth-eq {
+    0%, 100% { transform: scaleY(0.3); }
+    50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .theme-synthwave .eq i { animation: none; }
+    .theme-synthwave .eq i:nth-child(1) { transform: scaleY(0.6); }
+    .theme-synthwave .eq i:nth-child(3) { transform: scaleY(0.4); }
+}

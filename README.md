@@ -50,7 +50,7 @@ More detail: [docs/architecture.md](docs/architecture.md) (how it works inside).
   - explicit filter, cooldown per guest, pause wishes with one click
 - **Beamer view** with QR code, current song, queue and wishlist, updates live
 - Regenerate a party key if it leaked, remove stuck entries from the list
-- **Two designs**: Spotify green or *Dark Dashboard*, per party (guest page, beamer, party management) and per user
+- **Three designs**: Spotify green, *Dark Dashboard* or *Synthwave*, per party (guest page, beamer, party management) and per user
 
 ![Party management](docs/images/manage.png)
 
