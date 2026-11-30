@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Selectable design: "Spotify-Grün", "Dark Dashboard" (near black, hairline borders, Geist fonts,
-  quiet grey controls, small colour accents) or "Synthwave" (purple night, neon pink and cyan,
+  raised cards and controls, small colour accents) or "Synthwave" (purple night, neon pink and cyan,
   square edges, grid floor), per party in the party settings and per user under "Konto"
 - Geist, Geist Mono, Rajdhani and Monoton self-hosted (SIL Open Font License, see `static/fonts/LICENSE-*.txt`)
 - Dashboard: more room between the design picker and the password form

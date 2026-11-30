@@ -17,8 +17,8 @@
 body.theme-dark {
     --green: #ededef;
     --green-dark: #cfcfd3;
-    --bg: #0e0e0f;
-    --card: #141415;
+    --bg: #121213;
+    --card: #19191a;
     --card-hover: #1b1b1d;
     --raised: #1d1d20;
     --text: #ededef;
@@ -29,6 +29,13 @@ body.theme-dark {
     --shadow: none;
     --line: #232326;
     --line-strong: #2e2e33;
+    /* raised surfaces: lit from above, top edge highlight, soft drop shadow */
+    --surface: linear-gradient(180deg, #1c1c1e 0%, #161617 100%);
+    --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.6),
+        0 12px 32px -12px rgba(0, 0, 0, 0.7);
+    --control: linear-gradient(180deg, #2a2a2d 0%, #1f1f22 100%);
+    --control-hover: linear-gradient(180deg, #313135 0%, #252528 100%);
+    --control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.5);
     /* accent dots like the reference: yellow, green, blue, pink, purple */
     --dot-yellow: #f5c84c;
     --dot-green: #4cd38a;
@@ -38,7 +45,7 @@ body.theme-dark {
     --mono: "Geist Mono", ui-monospace, monospace;
     font-family: "Geist", system-ui, sans-serif;
     font-size: 15px;
-    background: radial-gradient(circle at 15% -20%, #262628 0, var(--bg) 50%) fixed;
+    background: var(--bg);
 }
 
 .theme-dark a { color: var(--text); text-decoration-color: var(--faint); }
@@ -47,7 +54,10 @@ body.theme-dark {
 
 /* cards: hairline border, radius 12, roomy padding */
 .theme-dark .card {
+    background: var(--surface);
     border: 1px solid var(--line);
+    border-top-color: #2c2c2f;
+    box-shadow: var(--surface-shadow);
     padding: 24px;
 }
 /* card titles are small grey sans like "Revenue", data bits stay mono */
@@ -69,10 +79,11 @@ body.theme-dark {
 
 /* now playing */
 .theme-dark .now {
-    background: var(--card);
+    background: var(--surface);
     border: 1px solid var(--line);
+    border-top-color: #2c2c2f;
     padding: 20px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--surface-shadow);
 }
 .theme-dark .now_text { text-shadow: none; gap: 4px; }
 .theme-dark .now_text strong { font-weight: 400; font-size: 1.6rem; letter-spacing: -0.02em; }
@@ -93,8 +104,8 @@ body.theme-dark {
 .theme-dark .item_link:hover,
 .theme-dark .item_main:focus-visible,
 .theme-dark .item_link:focus-visible {
-    background: var(--raised);
-    box-shadow: inset 0 0 0 1px var(--line-strong);
+    background: var(--control);
+    box-shadow: var(--control-shadow), inset 0 0 0 1px var(--line-strong);
 }
 .theme-dark .item_action { color: var(--muted); font-weight: 400; }
 .theme-dark .item_main:hover .item_action,
@@ -104,22 +115,23 @@ body.theme-dark {
 .theme-dark .btn {
     border-radius: 8px;
     padding: 9px 18px;
-    background: var(--raised);
+    background: var(--control);
     color: var(--text);
     border: 1px solid var(--line-strong);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    box-shadow: var(--control-shadow);
     font-weight: 500;
 }
-.theme-dark .btn:hover { background: #26262a; }
-.theme-dark .btn_secondary { background: transparent; border-color: var(--line); }
-.theme-dark .btn_secondary:hover { background: var(--raised); }
+.theme-dark .btn:hover { background: var(--control-hover); }
+.theme-dark .btn_secondary { background: transparent; border-color: var(--line-strong); box-shadow: none; }
+.theme-dark .btn_secondary:hover { background: var(--control); box-shadow: var(--control-shadow); }
 .theme-dark .btn_danger { background: transparent; color: var(--danger); border-color: rgba(255, 107, 107, 0.4); }
 .theme-dark .btn_danger:hover { background: rgba(255, 107, 107, 0.1); color: var(--danger); }
 .theme-dark .icon_btn {
     border-radius: 8px;
-    background: var(--raised);
+    background: var(--control);
     color: var(--dot-green);
     border: 1px solid var(--line-strong);
+    box-shadow: var(--control-shadow);
     font-weight: 500;
 }
 .theme-dark .icon_btn_danger { color: var(--muted); }
@@ -133,12 +145,13 @@ body.theme-dark {
     font-size: 0.85rem;
     border-radius: 8px;
     border: 1px solid var(--line-strong);
-    background: var(--raised);
+    background: var(--control);
+    box-shadow: var(--control-shadow);
     color: var(--muted);
 }
-.theme-dark .vote_count { background: transparent; border-color: transparent; }
+.theme-dark .vote_count { background: transparent; border-color: transparent; box-shadow: none; }
 .theme-dark .vote.voted {
-    background: var(--raised);
+    background: var(--control);
     color: var(--dot-green);
     border-color: rgba(76, 211, 138, 0.35);
 }
@@ -169,6 +182,7 @@ body.theme-dark {
 .theme-dark select {
     background: #111112;
     border: 1px solid var(--line-strong);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
     border-radius: 8px;
     padding: 10px 14px;
 }
@@ -180,7 +194,7 @@ body.theme-dark {
 .theme-dark .form label.checkbox { color: var(--text); font-size: 1rem; }
 
 /* misc */
-.theme-dark .flash { border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; }
+.theme-dark .flash { background: var(--surface); box-shadow: var(--surface-shadow); border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; }
 .theme-dark .flash_success { border-left-color: var(--dot-green); }
 .theme-dark .flash_error { border-left-color: var(--danger); }
 .theme-dark .party_key { font-family: var(--mono); font-weight: 500; }
@@ -195,10 +209,10 @@ body.theme-dark {
 .theme-dark .footer a { color: var(--muted); }
 
 /* beamer view */
-.theme-dark .screen_now { background: var(--card); border: 1px solid var(--line); }
+.theme-dark .screen_now,
+.theme-dark .screen_join { background: var(--surface); border: 1px solid var(--line); border-top-color: #2c2c2f; box-shadow: var(--surface-shadow); }
 .theme-dark .screen_now h1 { text-shadow: none; font-weight: 400; letter-spacing: -0.02em; }
 .theme-dark .screen_now p { color: var(--muted); }
-.theme-dark .screen_join { border: 1px solid var(--line); }
 .theme-dark .screen_lists h2 { font-weight: 400; color: var(--muted); }
 .theme-dark .screen_list em { color: var(--dot-yellow); }
 .theme-dark .screen_list .screen_votes { color: var(--dot-green); font-family: var(--mono); }

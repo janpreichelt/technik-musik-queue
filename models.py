@@ -22,7 +22,7 @@ DEFAULT_ENQUEUE_COOLDOWN = 60
 
 # Selectable looks. Per party (guest page, beamer, party management) and per user (own pages).
 THEMES = {'spotify': 'Spotify-Grün', 'dark': 'Dark Dashboard', 'synthwave': 'Synthwave'}
-THEME_COLORS = {'spotify': '#1DB954', 'dark': '#0e0e0f', 'synthwave': '#14002e'}  # browser bar colour
+THEME_COLORS = {'spotify': '#1DB954', 'dark': '#121213', 'synthwave': '#14002e'}  # browser bar colour
 DEFAULT_THEME = 'spotify'
 UPCOMING_MAX_AGE_HOURS = 3
 DEFAULT_TRACK_MS = 4 * 60 * 1000  # for wishes stored before durations were saved
