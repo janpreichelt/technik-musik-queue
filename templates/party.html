@@ -3,18 +3,29 @@
 {% block content %}
 
     <header class="current_container">
-        <img src="{{ current_track['coverart'] }}" alt="Cover">
-        <div class="current_text_container">
-            <p>{{ current_track['name'] }}</p>
-            <p>{{ current_track['artist'] }}</p>
-        </div>
+        {% if current_track %}
+            {% if current_track['coverart'] %}<img src="{{ current_track['coverart'] }}" alt="Cover">{% endif %}
+            <div class="current_text_container">
+                <p>{{ current_track['name'] }}</p>
+                <p>{{ current_track['artist'] }}</p>
+            </div>
+        {% else %}
+            <div class="current_text_container">
+                <p>Gerade läuft kein Song</p>
+            </div>
+        {% endif %}
     </header>
+    {% with messages = get_flashed_messages() %}
+        {% for message in messages %}
+            <div class="result alt_result">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
     {% if not added %}
         <div class="search_container">
             <form method="get" action="{{ url_for('party_view', party_key=party['party_key']) }}">
                 <label>
                     <input placeholder="Suche..." class="search_box" name="search" type="search" value="{{ search }}"
-                           onfocus="this.select()" autocomplete="off" required>
+                           maxlength="100" data-select-on-focus autocomplete="off" required>
                     <svg focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                         <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path>
                     </svg>
@@ -27,8 +38,9 @@
             {% if results|length %}
                 {% for track in results %}
                     <form method="post" action="{{ url_for('party_view', party_key=party['party_key']) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button class="result" type="submit">
-                            <img src="{{ track['coverart'] }}" alt="{{ track['name'] }}">
+                            {% if track['coverart'] %}<img src="{{ track['coverart'] }}" alt="{{ track['name'] }}">{% endif %}
                             <span class="result_text_container">
                         <span>{{ track['name'] }}</span>
                         <span>{{ track['artist'] }}</span>
@@ -54,5 +66,3 @@
     {% endif %}
 
 {% endblock %}
-
-<!-- info artist song name

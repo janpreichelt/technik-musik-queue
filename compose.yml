@@ -5,33 +5,44 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
+      # behind a reverse proxy on the same host, use "127.0.0.1:5000:5000" instead
       - "5000:5000"
     environment:
-      - ADMIN_USER=${ADMIN_USER}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-0}
       - DATABASE_USER=spotipy
-      - DATABASE_PASSWORD=spotipy
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
       - DATABASE_SERVER=mariadb
       - DATABASE_PORT=3306
       - DATABASE_PATH=spotipy
-      - SPOTIPY_CLIENT_ID=${SPOTIPY_CLIENT_ID}
-      - SPOTIPY_CLIENT_SECRET=${SPOTIPY_CLIENT_SECRET}
-      - SPOTIPY_REDIRECT_URI=${SPOTIPY_REDIRECT_URI}
-      - SPOTIPY_PERMISSION_SCOPE=${SPOTIPY_PERMISSION_SCOPE}
+      - SPOTIPY_CLIENT_ID=${SPOTIPY_CLIENT_ID:?set SPOTIPY_CLIENT_ID in .env}
+      - SPOTIPY_CLIENT_SECRET=${SPOTIPY_CLIENT_SECRET:?set SPOTIPY_CLIENT_SECRET in .env}
+      - SPOTIPY_REDIRECT_URI=${SPOTIPY_REDIRECT_URI:?set SPOTIPY_REDIRECT_URI in .env}
+      - SPOTIPY_PERMISSION_SCOPE=${SPOTIPY_PERMISSION_SCOPE:-user-read-currently-playing user-read-playback-state user-modify-playback-state}
     depends_on:
-      - mariadb
+      mariadb:
+        condition: service_healthy
     restart: always
-    env_file:
-      - .env
   mariadb:
-    image: mariadb:10.5
+    image: mariadb:11.4
 #    ports:
 #      - "3307:3306" # removed because not needed when not accessing db from host
     environment:
-      - MYSQL_ROOT_PASSWORD=spotipy
-      - MYSQL_DATABASE=spotipy
-      - MYSQL_USER=spotipy
-      - MYSQL_PASSWORD=spotipy
+      - MARIADB_ROOT_PASSWORD=${DATABASE_ROOT_PASSWORD:?set DATABASE_ROOT_PASSWORD in .env}
+      - MARIADB_DATABASE=spotipy
+      - MARIADB_USER=spotipy
+      - MARIADB_PASSWORD=${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      # upgrades existing data from older MariaDB versions (e.g. 10.5) on start
+      - MARIADB_AUTO_UPGRADE=1
     volumes:
-        - ./db-data:/var/lib/mysql
+      - ./db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     restart: always

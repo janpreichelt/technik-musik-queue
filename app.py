@@ -1,17 +1,63 @@
-from flask import Flask
+import secrets
+
+from flask import Flask, request
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 
 app = Flask(__name__)
 app.config.from_object(Config)
 
+if not app.config.get('SECRET_KEY'):
+    app.logger.warning('SECRET_KEY is not set. Using a random key, all sessions will be lost on restart. '
+                       'Set SECRET_KEY in your .env file.')
+    app.config['SECRET_KEY'] = secrets.token_hex(32)
+
+if app.config['TRUSTED_PROXIES'] > 0:
+    hops = app.config['TRUSTED_PROXIES']
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
+
 db = SQLAlchemy(app)
+csrf = CSRFProtect(app)
+limiter = Limiter(get_remote_address, app=app, storage_uri=app.config['RATELIMIT_STORAGE_URI'])
 login = LoginManager(app)
 login.login_view = 'login'
+login.login_message = 'Bitte melde dich an, um diese Seite zu sehen.'
 
-if __name__ == '__main__':
-    app.run()
+CONTENT_SECURITY_POLICY = '; '.join([
+    "default-src 'self'",
+    "img-src 'self' https://*.scdn.co https://*.spotifycdn.com data:",
+    "style-src 'self'",
+    "script-src 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "object-src 'none'",
+])
 
-import routes
+
+@app.after_request
+def set_security_headers(response):
+    response.headers.setdefault('Content-Security-Policy', CONTENT_SECURITY_POLICY)
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    # Party keys are part of URLs, so do not leak them to other origins (e.g. Spotify image CDN)
+    response.headers.setdefault('Referrer-Policy', 'same-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    if request.is_secure:
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000')
+    return response
+
+
+import routes  # noqa: E402,F401  (registers the routes)
+from models import init_database  # noqa: E402
+
+init_database()
+
+# Run locally with:  flask --app app run
+# (`python app.py` does not work, because routes.py imports this module as `app`, not `__main__`.)

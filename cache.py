@@ -20,16 +20,22 @@ class DbCacheHandler(CacheHandler):
                 "refresh_token": token.refresh_token}
 
     def save_token_to_cache(self, token_info):
-        existing_token = self.owner.oauth_token
+        token = self.owner.oauth_token
 
-        token = OAuthToken(access_token=token_info.get('access_token'), token_type=token_info.get('token_type'),
-                           expires_in=token_info.get('expires_in'), expires_at=token_info.get('expires_at'),
-                           refresh_token=token_info.get('refresh_token'))
-        db.session.add(token)
-        self.owner.oauth_token = token
+        # Update in place instead of delete + insert, so two requests refreshing
+        # the token at the same time do not crash each other.
+        if token is None:
+            token = OAuthToken(access_token=None, token_type=None, expires_in=None, expires_at=None,
+                               refresh_token=None)
+            db.session.add(token)
+            self.owner.oauth_token = token
 
-        if existing_token is not None:
-            db.session.delete(existing_token)
+        token.access_token = token_info.get('access_token')
+        token.token_type = token_info.get('token_type')
+        token.expires_in = token_info.get('expires_in')
+        token.expires_at = token_info.get('expires_at')
+        # Spotify does not always send a new refresh token, keep the old one then
+        token.refresh_token = token_info.get('refresh_token') or token.refresh_token
 
         db.session.commit()
         return None

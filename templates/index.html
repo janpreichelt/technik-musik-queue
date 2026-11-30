@@ -10,8 +10,8 @@
     <div class="search_container">
         <form method="get">
             <label>
-                <input placeholder="Party Schlüssel" class="search_box" style="font-size: 4em; padding: 20px 30px" name="party_key" type="text"
-                       onfocus="this.select()" autocomplete="off" required>
+                <input placeholder="Party Schlüssel" class="search_box party_key_box" name="party_key" type="text"
+                       maxlength="6" autocapitalize="characters" data-select-on-focus autocomplete="off" required>
             </label>
         </form>
     </div>
@@ -24,5 +24,3 @@
     {% endwith %}
 
 {% endblock %}
-
-<!-- info artist song name

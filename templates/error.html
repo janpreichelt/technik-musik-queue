@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+    <header class="current_container">
+        <div class="current_text_container">
+            <p>{{ message }}</p>
+        </div>
+    </header>
+    <a class="result alt_result" href="{{ url_for('index') }}">Zur Startseite</a>
+
+{% endblock %}

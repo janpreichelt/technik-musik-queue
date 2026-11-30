@@ -1,15 +1,23 @@
-FROM python:3.11-alpine
+FROM python:3.13-alpine
 
-# Install gcc and other necessary build tools
-RUN apk add --no-cache gcc musl-dev mariadb-connector-c-dev
+# runtime library for the mariadb connector, build tools only temporarily
+RUN apk add --no-cache mariadb-connector-c
 
-EXPOSE 5000
-RUN mkdir /app
 WORKDIR /app
 
 COPY requirements.txt /app/requirements.txt
-RUN pip install -r requirements.txt
+RUN apk add --no-cache --virtual .build-deps gcc musl-dev mariadb-connector-c-dev \
+    && pip install --no-cache-dir -r requirements.txt \
+    && apk del .build-deps
 
 COPY . /app
 
-CMD python -m flask run --host=0.0.0.0
+# do not run as root
+RUN adduser -D -H -s /sbin/nologin app
+USER app
+
+EXPOSE 5000
+
+# One worker with threads: the rate limiter keeps its counters in memory,
+# so all requests must go through the same process.
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "8", "--access-logfile", "-", "app:app"]
