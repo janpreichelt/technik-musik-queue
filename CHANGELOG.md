@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.0.0 (unreleased)
+## v1.0.0 (2026-11-30)
 
 First release of the fork. Built on the original version by Nick Strodthoff, who founded the project.
 Compared to his version:
