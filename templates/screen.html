@@ -11,7 +11,7 @@
             <img id="now-cover" class="screen_cover" alt=""
                  {% if state.current and state.current.coverart %}src="{{ state.current.coverart }}"{% else %}hidden{% endif %}>
             <div>
-                <span class="label">Läuft gerade</span>
+                <span class="label"><span class="eq" aria-hidden="true" {% if not state.current %}hidden{% endif %}><i></i><i></i><i></i></span>Läuft gerade</span>
                 <h1 id="now-name">{{ state.current.name if state.current else 'Gerade läuft kein Song' }}</h1>
                 <p id="now-artist">{{ state.current.artist if state.current else '' }}</p>
             </div>

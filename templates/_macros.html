@@ -3,7 +3,7 @@
         {% if track %}
             {% if track['coverart'] %}<img src="{{ track['coverart'] }}" alt="Cover" class="now_cover">{% endif %}
             <div class="now_text">
-                <span class="label">Läuft gerade</span>
+                <span class="label"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>Läuft gerade</span>
                 <strong data-field="name">{{ track['name'] }}</strong>
                 <span data-field="artist">{{ track['artist'] }}</span>
             </div>

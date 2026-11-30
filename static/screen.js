@@ -44,6 +44,8 @@
         var cover = document.getElementById('now-cover');
         document.getElementById('now-name').textContent = current ? current.name : 'Gerade läuft kein Song';
         document.getElementById('now-artist').textContent = current ? current.artist : '';
+        var eq = document.querySelector('.screen_now .eq');
+        if (eq) { eq.hidden = !current; }
         if (current && current.coverart) {
             if (cover.getAttribute('src') !== current.coverart) {
                 cover.src = current.coverart;

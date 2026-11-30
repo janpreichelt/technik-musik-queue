@@ -741,3 +741,8 @@ select {
 /* Nested corners follow one rule: inner radius = outer radius - gap.
    Where the gap is larger than the outer radius, the inner radius stays small (and never
    exceeds the outer one). Keep this in mind when changing paddings or radii. */
+
+/* equalizer next to "Läuft gerade" is part of the dark theme only */
+.eq {
+    display: none;
+}
