@@ -8,7 +8,7 @@ from functools import lru_cache
 from urllib.parse import urlsplit
 
 import segno
-from flask import render_template, url_for, request, redirect, flash, session, abort, jsonify, send_from_directory
+from flask import render_template, url_for, request, redirect, flash, session, abort, jsonify, send_from_directory, g
 from flask_limiter.util import get_remote_address
 from flask_login import login_user, current_user, logout_user
 from flask_wtf.csrf import CSRFError
@@ -69,11 +69,21 @@ def get_guest_id():
 
 
 def load_party(party_key):
-    """Party for a key from the URL, or None. Lowercase keys are accepted."""
+    """Party for a key from the URL, or None. Lowercase keys are accepted.
+
+    Misses are counted per IP (see unknown_party_limit), so keys can't be guessed by trying."""
     normalized_key = normalize_party_key(party_key)
-    if normalized_key is None:
-        return None
-    return Party.query.filter_by(party_key=normalized_key).first()
+    party = Party.query.filter_by(party_key=normalized_key).first() if normalized_key else None
+    if party is None:
+        g.unknown_party = True
+    return party
+
+
+# The normal party limits count per IP *and* key, so every guessed key would start with a fresh
+# budget. This one counts only requests for keys that don't exist, per IP. Typos at a party
+# (everyone behind one school IP) stay far below it, trying out keys becomes hopeless.
+unknown_party_limit = limiter.limit(lambda: app.config['RATELIMIT_UNKNOWN_PARTY'], key_func=get_remote_address,
+                                    scope='unknown-party', deduct_when=lambda response: g.get('unknown_party', False))
 
 
 def public_party_url(party):
@@ -147,7 +157,7 @@ def handle_not_found(error):
 
 @app.errorhandler(429)
 def handle_rate_limit(error):
-    if request.path.endswith('.json'):
+    if request.path.endswith(('.json', '/live')):
         return jsonify(error='rate limited'), 429
     return render_template('error.html', title='Zu viele Anfragen',
                            message='Zu viele Anfragen, bitte warte kurz.'), 429
@@ -215,6 +225,7 @@ def logout():
 # ---------------------------------------------------------------------------
 
 @app.route('/party/<party_key>', methods=['GET'])
+@unknown_party_limit
 @limiter.limit(lambda: app.config['RATELIMIT_PARTY_VIEW'], key_func=party_rate_limit_key)
 def party_view(party_key):
     party = load_party(party_key)
@@ -226,7 +237,8 @@ def party_view(party_key):
 
     state = get_party_state(party)
     if not state['connected']:
-        flash(PARTY_NOT_STARTED, 'error')
+        if not request.args.get('partial'):  # live refresh: no flash, it would show up much later
+            flash(PARTY_NOT_STARTED, 'error')
         return redirect(url_for('index'))
 
     search = (request.args.get('search') or '').strip()[:MAX_SEARCH_LENGTH]
@@ -267,6 +279,7 @@ def search_tracks(party, search):
 
 
 @app.route('/party/<party_key>/request', methods=['POST'])
+@unknown_party_limit
 @limiter.limit(lambda: app.config['RATELIMIT_PARTY_ENQUEUE'], key_func=party_rate_limit_key)
 def party_request(party_key):
     party = load_party(party_key)
@@ -358,6 +371,7 @@ def add_wish(party, track, party_url):
 
 
 @app.route('/party/<party_key>/vote/<int:request_id>', methods=['POST'])
+@unknown_party_limit
 @limiter.limit(lambda: app.config['RATELIMIT_PARTY_VIEW'], key_func=party_rate_limit_key)
 def party_vote(party_key, request_id):
     party = load_party(party_key)
@@ -396,6 +410,7 @@ def live_version(party, state=None):
 
 
 @app.route('/party/<party_key>/live')
+@unknown_party_limit
 @limiter.limit(lambda: app.config['RATELIMIT_PARTY_LIVE'], key_func=party_rate_limit_key)
 def party_live(party_key):
     party = load_party(party_key)
@@ -411,6 +426,7 @@ def party_live(party_key):
 # ---------------------------------------------------------------------------
 
 @app.route('/party/<party_key>/screen')
+@unknown_party_limit
 @limiter.limit(lambda: app.config['RATELIMIT_PARTY_VIEW'], key_func=party_rate_limit_key)
 def party_screen(party_key):
     party = load_party(party_key)
@@ -423,7 +439,8 @@ def party_screen(party_key):
 
 
 @app.route('/party/<party_key>/state.json')
-@limiter.limit('120 per minute', key_func=party_rate_limit_key)
+@unknown_party_limit
+@limiter.limit(lambda: app.config['RATELIMIT_PARTY_LIVE'], key_func=party_rate_limit_key)
 def party_state(party_key):
     party = load_party(party_key)
     if party is None:

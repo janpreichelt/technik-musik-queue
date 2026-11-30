@@ -78,6 +78,13 @@ with mock.patch('spotify_service.get_party_spotify', return_value=fake), mock.pa
     ok('Sekunden' in g.get(f'/party/{key}').text, 'cooldown message shown')
     ok(g.get('/party/XXXXXX').headers['Location']=='/', 'unknown party redirects')
 
+# guessing party keys: misses are limited per IP, independent of the key
+gk = app.test_client()
+codes = [gk.get('/party/%06d' % i).status_code for i in range(32)]
+first = codes.index(429) if 429 in codes else None
+# earlier tests in this file already used a few unknown keys from the same IP
+ok(first is not None and first >= 25 and codes[-1] == 429, f'guessing party keys is rate limited (blocked from try {first})')
+
 # login rate limit
 cc = app.test_client(); codes=[]
 for i in range(7):
