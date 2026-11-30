@@ -2,7 +2,8 @@
 
 ## v1.0.0 (unreleased)
 
-First release of the fork. Compared to the original version by Nick Strodthoff:
+First release of the fork. Built on the original version by Nick Strodthoff, who founded the project.
+Compared to his version:
 
 ### New
 - Own login per host; admins create users, reset passwords, grant admin rights

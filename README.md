@@ -299,10 +299,15 @@ Logs: `docker compose logs -f server` (with `flask run`: the terminal).
 
 ## Credits and license
 
-Originally written by Nick Strodthoff ([@Drohnix](https://github.com/Drohnix)) for the Technik-AG,
-developed further by Jan Reichelt ([@janpreichelt](https://github.com/janpreichelt)), a large part of it
+**Musikwünsche was founded by Nick Strodthoff ([@Drohnix](https://github.com/Drohnix)).** He had the idea and
+built the first version for the Technik-AG: party keys, Spotify login for the host, search and queue for
+guests, running in Docker with MariaDB. Everything here grew out of that foundation. Thanks, Nick!
+The original lives at [gitlab.com/Drohnix/technik-musik-queue](https://gitlab.com/Drohnix/technik-musik-queue).
+
+Developed further by Jan Reichelt ([@janpreichelt](https://github.com/janpreichelt)), a large part of it
 together with an AI (Claude).
 
 Not affiliated with Spotify. Spotify is a trademark of Spotify AB.
 
-License: see [LICENSE](LICENSE).
+**License:** none. The code is published for reference, all rights remain with its authors. You're welcome to
+read it and to open issues or pull requests; for anything else, please ask first.
