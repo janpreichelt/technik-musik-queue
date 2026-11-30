@@ -1,68 +1,86 @@
 {% extends "base.html" %}
+{% from "_macros.html" import now_playing, track_info, csrf %}
 
 {% block content %}
 
-    <header class="current_container">
-        {% if current_track %}
-            {% if current_track['coverart'] %}<img src="{{ current_track['coverart'] }}" alt="Cover">{% endif %}
-            <div class="current_text_container">
-                <p>{{ current_track['name'] }}</p>
-                <p>{{ current_track['artist'] }}</p>
-            </div>
-        {% else %}
-            <div class="current_text_container">
-                <p>Gerade läuft kein Song</p>
-            </div>
-        {% endif %}
-    </header>
-    {% with messages = get_flashed_messages() %}
-        {% for message in messages %}
-            <div class="result alt_result">{{ message }}</div>
-        {% endfor %}
-    {% endwith %}
-    {% if not added %}
-        <div class="search_container">
-            <form method="get" action="{{ url_for('party_view', party_key=party['party_key']) }}">
-                <label>
-                    <input placeholder="Suche..." class="search_box" name="search" type="search" value="{{ search }}"
-                           maxlength="100" data-select-on-focus autocomplete="off" required>
-                    <svg focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                        <path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"></path>
-                    </svg>
-                </label>
-            </form>
-        </div>
-    {% endif %}
-    {% if results is defined %}
-        <div class="result_container">
-            {% if results|length %}
-                {% for track in results %}
-                    <form method="post" action="{{ url_for('party_view', party_key=party['party_key']) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="result" type="submit">
-                            {% if track['coverart'] %}<img src="{{ track['coverart'] }}" alt="{{ track['name'] }}">{% endif %}
-                            <span class="result_text_container">
-                        <span>{{ track['name'] }}</span>
-                        <span>{{ track['artist'] }}</span>
-                    </span>
-                            <input type="hidden" value="{{ track['id'] }}" name="id">
-                        </button>
-                    </form>
-                {% endfor %}
-            {% else %}
-                <div class="result alt_result">
-                    Keine Ergebnisse
-                </div>
-            {% endif %}
-        </div>
-    {% elif added %}
-        <div class="result alt_result">
-            Song zur Warteschlange hinzugefügt
-        </div>
+    {{ now_playing(current_track) }}
+
+    {% if party.active %}
+        <form method="get" action="{{ url_for('party_view', party_key=party.party_key) }}" class="search">
+            <input placeholder="Song oder Künstler suchen..." name="search" type="search" value="{{ search }}"
+                   maxlength="100" data-select-on-focus autocomplete="off" required aria-label="Suche">
+            <button type="submit" class="btn">Suchen</button>
+        </form>
     {% else %}
-        <div class="result alt_result">
-            Suche einen Song, um ihn in die Warteschlange zu geben
-        </div>
+        <div class="flash flash_info">Wünsche sind gerade pausiert.</div>
     {% endif %}
+
+    {% if results is not none %}
+        <section class="card">
+            <h2>Suchergebnisse</h2>
+            {% if results %}
+                <ul class="list">
+                    {% for track in results %}
+                        <li>
+                            <form method="post" action="{{ url_for('party_request', party_key=party.party_key) }}" class="item item_button">
+                                {{ csrf() }}
+                                <input type="hidden" value="{{ track['id'] }}" name="id">
+                                <button type="submit" class="item_main">
+                                    {{ track_info(track) }}
+                                    <span class="item_action">{{ 'Wünschen' if party.uses_wishlist else '+ Queue' }}</span>
+                                </button>
+                            </form>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted">Keine Ergebnisse</p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    {% if party.uses_wishlist %}
+        <section class="card" id="wishes">
+            <h2>Wunschliste</h2>
+            {% if party.config.require_approval %}
+                <p class="muted">Wünsche werden vom Veranstalter freigegeben.</p>
+            {% elif party.config.allow_voting %}
+                <p class="muted">Der Song mit den meisten Stimmen kommt als Nächstes dran.</p>
+            {% endif %}
+            {% if wishes %}
+                <ul class="list">
+                    {% for wish in wishes %}
+                        <li class="item">
+                            {{ track_info(wish) }}
+                            {% if party.config.allow_voting %}
+                                <form method="post" action="{{ url_for('party_vote', party_key=party.party_key, request_id=wish['request_id']) }}">
+                                    {{ csrf() }}
+                                    <button type="submit" class="vote{{ ' voted' if wish['voted'] }}"
+                                            title="{{ 'Stimme zurücknehmen' if wish['voted'] else 'Dafür stimmen' }}">
+                                        ▲ {{ wish['votes'] }}
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted">Noch keine Wünsche.</p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    <section class="card">
+        <h2>Als Nächstes</h2>
+        {% if queue %}
+            <ol class="list">
+                {% for track in queue %}
+                    <li class="item">{{ track_info(track) }}</li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p class="muted">Die Warteschlange ist leer.</p>
+        {% endif %}
+    </section>
 
 {% endblock %}

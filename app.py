@@ -54,10 +54,13 @@ def set_security_headers(response):
     return response
 
 
-import routes  # noqa: E402,F401  (registers the routes)
+import routes  # noqa: E402,F401  (registers the guest routes)
+import host_routes  # noqa: E402,F401  (registers the host routes)
+import auto_dj  # noqa: E402
 from models import init_database  # noqa: E402
 
 init_database()
+auto_dj.start()
 
 # Run locally with:  flask --app app run
 # (`python app.py` does not work, because routes.py imports this module as `app`, not `__main__`.)

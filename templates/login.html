@@ -2,37 +2,22 @@
 
 {% block content %}
 
-    <main class="login_container">
-        <form class="login_form" method="post">
-            <h1>Login</h1>
+    <form class="card form" method="post">
+        <h1>Login</h1>
+        {{ form.hidden_tag() }}
 
-            {{ form.hidden_tag() }}
+        <label>Benutzername
+            {{ form.username(size=32, autocomplete="username") }}
+        </label>
+        {% for error in form.username.errors %}<span class="form_error">{{ error }}</span>{% endfor %}
 
-            {{ form.username(size=32, placeholder="Username*") }}
-            {% for error in form.username.errors %}
-                <span class="form_error">{{ error }}</span>
-            {% endfor %}
+        <label>Passwort
+            {{ form.password(size=32, autocomplete="current-password") }}
+        </label>
+        {% for error in form.password.errors %}<span class="form_error">{{ error }}</span>{% endfor %}
 
-            {{ form.password(size=32, placeholder="Password*") }}
-            {% for error in form.password.errors %}
-                <span class="form_error">{{ error }}</span>
-            {% endfor %}
-
-            {% with messages = get_flashed_messages() %}
-                {% if messages %}
-                    {% for message in messages %}
-                        <span class="form_error">{{ message }}</span>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-
-            <label>
-                Remember Me:
-                {{ form.remember_me() }}
-                <button type="submit">Login</button>
-            </label>
-
-        </form>
-    </main>
+        <label class="checkbox">{{ form.remember_me() }} Angemeldet bleiben</label>
+        <button type="submit" class="btn">Login</button>
+    </form>
 
 {% endblock %}

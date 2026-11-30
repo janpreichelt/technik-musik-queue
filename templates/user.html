@@ -1,43 +1,68 @@
 {% extends 'base.html' %}
+{% from "_macros.html" import now_playing, csrf %}
 
 {% block content %}
 
-    <div class="current_container">
-        {% if auth_uri %}
-            <div class="current_text_container">
-                <p>Mit diesem Benutzer wurde noch kein Spotify Konto verbunden</p>
+    {% if not connected %}
+        <header class="now">
+            <div class="now_text">
+                <strong>Spotify ist noch nicht verbunden</strong>
+                <span>Verbinde dein Spotify Premium Konto, damit Gäste Songs wünschen können.</span>
             </div>
-            <a href="{{ auth_uri }}">Verbinden</a>
-        {% elif current_track %}
-            {% if current_track['coverart'] %}<img src="{{ current_track['coverart'] }}" alt="Cover">{% endif %}
-            <div class="current_text_container">
-                <p>{{ current_track['name'] }}</p>
-                <p>{{ current_track['artist'] }}</p>
-            </div>
-        {% else %}
-            <div class="current_text_container">
-                <p>Auf dem verbundenen Spotify Konto findet derzeit keine Wiedergabe statt</p>
-            </div>
-        {% endif %}
-    </div>
-
-    {% with messages = get_flashed_messages() %}
-        {% for message in messages %}
-            <div class="result alt_result">{{ message }}</div>
-        {% endfor %}
-    {% endwith %}
-
-    {% if parties %}
-        <div class="result_container">
-        <h1>Eigene Partys</h1>
-            {% for party in parties %}
-                <a href="{{ url_for('party_view', party_key=party['party_key']) }}">
-                    <div class="result">
-                        <p>{{ party['party_key'] }}</p>
-                    </div>
-                </a>
-            {% endfor %}
-        </div>
+        </header>
+        <a class="btn" href="{{ auth_uri }}">Mit Spotify verbinden</a>
+    {% else %}
+        {{ now_playing(current_track, 'Auf deinem Spotify läuft gerade nichts') }}
     {% endif %}
+
+    <section class="card">
+        <h2>Deine Partys</h2>
+        {% if parties %}
+            <ul class="list">
+                {% for party in parties %}
+                    <li>
+                        <a class="item item_link" href="{{ url_for('party_manage', party_key=party.party_key) }}">
+                            <span class="track_text">
+                                <span class="track_name">{{ party.display_name }}</span>
+                                <span class="track_artist">
+                                    Schlüssel {{ party.party_key }}
+                                    {% if not party.active %} · pausiert{% endif %}
+                                </span>
+                            </span>
+                            <span class="item_action">Verwalten</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted">Noch keine Partys.</p>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('party_new') }}" class="inline_form">
+            {{ new_party_form.hidden_tag() }}
+            {{ new_party_form.name(placeholder="Name der neuen Party", maxlength=64) }}
+            <button type="submit" class="btn">Party anlegen</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Konto</h2>
+        <form method="post" action="{{ url_for('change_password') }}" class="form">
+            {{ password_form.hidden_tag() }}
+            <label>{{ password_form.current_password.label.text }}
+                {{ password_form.current_password(autocomplete="current-password") }}</label>
+            <label>{{ password_form.new_password.label.text }} (mind. 10 Zeichen)
+                {{ password_form.new_password(autocomplete="new-password") }}</label>
+            <label>{{ password_form.confirm_password.label.text }}
+                {{ password_form.confirm_password(autocomplete="new-password") }}</label>
+            <button type="submit" class="btn btn_secondary">Passwort ändern</button>
+        </form>
+        {% if connected %}
+            <form method="post" action="{{ url_for('spotify_disconnect') }}" class="form">
+                {{ csrf() }}
+                <button type="submit" class="btn btn_danger" data-confirm="Spotify wirklich trennen? Gäste können dann keine Songs mehr wünschen.">Spotify trennen</button>
+            </form>
+        {% endif %}
+    </section>
 
 {% endblock %}

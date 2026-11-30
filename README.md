@@ -1,3 +1,23 @@
+# Musikwünsche
+
+Guests at a party scan a QR code (or enter the party key) and wish songs, which end up in the host's Spotify queue.
+
+## Features
+
+- **Multiple parties** per host, each with its own key, name and settings
+- **Three modes** per party:
+  - *direct*: wishes go straight into the Spotify queue
+  - *approval*: the host approves or rejects every wish
+  - *voting*: guests vote on the wishlist, the **Auto-DJ** queues the most voted wish shortly before the current song ends
+    (voting + approval: votes only help the host decide)
+- **Explicit filter**, checked server side
+- **Cooldown** per guest, pause wishes with one click
+- Guests see what's playing and what's **up next**, songs already in the queue can't be wished again
+- **Beamer view** (`/party/<key>/screen`) with QR code, current song, queue and wishlist, updates live
+- Host: change password, disconnect Spotify, regenerate a leaked party key
+
+The host needs Spotify Premium (adding to the queue is a Premium feature) and an active Spotify device.
+
 # Setup
 
 1. create `.env` file
@@ -20,6 +40,11 @@ SPOTIPY_REDIRECT_URI=http://127.0.0.1:5000/authorize
 # when running behind HTTPS + a reverse proxy (Caddy, nginx, ...):
 # COOKIE_SECURE=true
 # TRUSTED_PROXIES=1
+
+# address guests use, for the QR code (default: address of the current request)
+# PUBLIC_URL=https://musik.example.de
+
+# AUTO_DJ_ENABLED=true
 ```
 2. run compose.yml
 ```bash
@@ -27,9 +52,9 @@ docker compose up -d --build
 ```
 3. The database is initialized automatically on the first start. Without `ADMIN_PASSWORD`, get the generated password with `docker compose logs server`
 4. Login as initial user
-5. Click on the username
-6. Click on 'Verbinden' and follow the instructions to link spotify
-7. Click on the created party
+5. Click 'Mit Spotify verbinden' and follow the instructions
+6. Change the password under 'Konto'
+7. Open a party via 'Verwalten', open the 'Beamer-Ansicht' on a screen and let the guests scan the QR code
 
 ## Upgrading an existing installation
 
@@ -39,8 +64,15 @@ docker compose up -d --build
   `DATABASE_PASSWORD=spotipy` or change it in MariaDB first:
   `ALTER USER 'spotipy'@'%' IDENTIFIED BY '<new password>';`
 - The `/init` route is gone, initialization happens on startup.
+- New database columns and tables are added automatically on startup.
 - The Spotify permission scope was reduced to what the app needs. Remove `SPOTIPY_PERMISSION_SCOPE`
   from your `.env` and reconnect Spotify ('Verbinden') to get a token with the smaller scope.
+
+## Notes
+
+- The app runs as **one gunicorn worker with threads** on purpose: rate limits and the Auto-DJ live in memory.
+  Don't scale it to multiple workers or containers.
+- Spotify data is cached for 5 seconds, so a full party doesn't run into Spotify's rate limits.
 
 ## Local development
 

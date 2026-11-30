@@ -1,0 +1,161 @@
+"""Run with:  python tests/test_features.py   (Spotify is mocked, uses a temporary SQLite database)"""
+import os, re, sys, tempfile, logging
+from unittest import mock
+DB_PATH = os.path.join(tempfile.mkdtemp(), 'test.db')
+os.environ.update(DATABASE_URL='sqlite:///' + DB_PATH + '', SECRET_KEY='x'*64, AUTO_DJ_ENABLED='false',
+                  ADMIN_PASSWORD='adminpass123', RATELIMIT_LOGIN='100 per minute')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from app import app, db
+import auto_dj, spotify_service
+from models import Party, SongRequest, Vote, User
+fails = []
+def ok(cond, msg):
+    print(('PASS ' if cond else 'FAIL ') + msg)
+    if not cond: fails.append(msg)
+def csrf(html): return re.search(r'name="csrf_token"[^>]*value="([^"]+)"', html).group(1)
+def tok(t): return t
+
+def track(i, explicit=False, name=None):
+    return {'type':'track','id':f'{i:0>22}','name':name or f'Song {i}','explicit':explicit,'duration_ms':200000,
+            'artists':[{'name':'Artist'}],'album':{'images':[{'url':'https://i.scdn.co/image/x'}]}}
+TRACKS = {t['id']: t for t in [track(1), track(2, explicit=True, name='Dirty'), track(3), track(4), track(5)]}
+fake = mock.MagicMock()
+fake.queue.return_value = {'currently_playing': track(5), 'queue': [track(4)]}
+fake.search.return_value = {'tracks': {'items': list(TRACKS.values())}}
+fake.track.side_effect = lambda tid, market=None: TRACKS[tid]
+fake.currently_playing.return_value = {'is_playing': True, 'progress_ms': 190000, 'item': track(5)}
+
+patches = [mock.patch('spotify_service.get_spotify', return_value=fake),
+           mock.patch('spotify_service.is_connected', return_value=True),
+           mock.patch('routes.get_spotify', return_value=fake),
+           mock.patch('host_routes.get_spotify', return_value=fake),
+           mock.patch('host_routes.is_connected', return_value=True),
+           mock.patch('auto_dj.get_spotify', return_value=fake)]
+for p in patches: p.start()
+def fresh(): spotify_service._state_cache._data.clear()
+
+host = app.test_client()
+t = csrf(host.get('/login').text)
+r = host.post('/login', data={'username':'admin','password':'adminpass123','csrf_token':t})
+ok(r.headers['Location'] == '/user', 'login redirects to dashboard')
+html = host.get('/user').text
+ok('Meine Party' in html and 'Party anlegen' in html, 'dashboard lists default party')
+
+# create party
+t = csrf(html)
+r = host.post('/party/new', data={'new-name':'Abifeier','new-csrf_token':t, 'csrf_token': t})
+with app.app_context():
+    party = Party.query.filter_by(name='Abifeier').first(); key = party.party_key
+ok(party is not None and r.headers['Location'] == f'/manage/{key}', 'create party')
+m = host.get(f'/manage/{key}')
+ok(m.status_code == 200 and 'data:image/svg+xml' in m.text and key in m.text, 'manage page with QR')
+
+def settings(**kw):
+    fresh()
+    data = {'party-name':'Abifeier','party-enqueue_cooldown':'0','party-csrf_token':csrf(host.get(f'/manage/{key}').text)}
+    for k, v in kw.items():
+        if v: data[f'party-{k}'] = 'y'
+    data.setdefault('party-active', 'y') if kw.get('active', True) else data.pop('party-active', None)
+    return host.post(f'/manage/{key}/settings', data=data)
+
+# other user cannot manage
+with app.app_context():
+    u = User('other'); u.set_password('otherpass12'); db.session.add(u); db.session.commit()
+o = app.test_client(); t = csrf(o.get('/login').text)
+o.post('/login', data={'username':'other','password':'otherpass12','csrf_token':t})
+ok(o.get(f'/manage/{key}').status_code == 404, 'foreign party manage -> 404')
+ok(o.post(f'/manage/{key}/delete', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign party delete -> 404')
+
+# --- direct mode with explicit filter
+settings(active=True, block_explicit=True)
+g = app.test_client()
+p = g.get(f'/party/{key}?search=x')
+ok('Song 1' in p.text and 'Dirty' not in p.text, 'explicit filtered from search')
+ok('Song 4' in p.text and 'Als Nächstes' in p.text, 'queue shown to guests')
+t = csrf(p.text)
+g.post(f'/party/{key}/request', data={'id': track(2)['id'], 'csrf_token': t})
+ok(not fake.add_to_queue.called and 'nicht erlaubt' in g.get(f'/party/{key}').text, 'explicit blocked server-side')
+g.post(f'/party/{key}/request', data={'id': track(4)['id'], 'csrf_token': t})
+ok(not fake.add_to_queue.called and 'schon in der Warteschlange' in g.get(f'/party/{key}').text, 'duplicate in queue blocked')
+g.post(f'/party/{key}/request', data={'id': track(5)['id'], 'csrf_token': t})
+ok(not fake.add_to_queue.called and 'läuft gerade schon' in g.get(f'/party/{key}').text, 'currently playing blocked')
+g.post(f'/party/{key}/request', data={'id': track(1)['id'], 'csrf_token': t})
+ok(fake.add_to_queue.call_count == 1 and 'zur Warteschlange hinzugefügt' in g.get(f'/party/{key}').text, 'direct enqueue')
+
+# --- paused
+settings(active=False)
+p = g.get(f'/party/{key}?search=x')
+ok('pausiert' in p.text and 'Suchergebnisse' not in p.text, 'paused party hides search')
+g.post(f'/party/{key}/request', data={'id': track(3)['id'], 'csrf_token': t})
+ok(fake.add_to_queue.call_count == 1, 'paused party rejects request')
+
+# --- approval mode
+fake.add_to_queue.reset_mock()
+settings(require_approval=True)
+g.post(f'/party/{key}/request', data={'id': track(3)['id'], 'csrf_token': t})
+with app.app_context(): wish = SongRequest.query.filter_by(track_id=track(3)['id']).first(); wid = wish.id
+ok(wish is not None and wish.status == 'pending' and not fake.add_to_queue.called, 'approval: wish stored, not queued')
+ok('wartet auf Freigabe' in g.get(f'/party/{key}').text, 'approval flash')
+ok('Offene Wünsche (1)' in host.get(f'/manage/{key}').text, 'host sees wish')
+host.post(f'/manage/{key}/wish/{wid}/approve', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
+with app.app_context(): ok(db.session.get(SongRequest, wid).status == 'queued' and fake.add_to_queue.call_count == 1, 'approve queues track')
+g.post(f'/party/{key}/request', data={'id': track(1)['id'], 'csrf_token': t})
+with app.app_context(): wid2 = SongRequest.query.filter_by(track_id=track(1)['id'], status='pending').first().id
+host.post(f'/manage/{key}/wish/{wid2}/reject', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
+with app.app_context(): ok(db.session.get(SongRequest, wid2).status == 'rejected', 'reject wish')
+ok(o.post(f'/manage/{key}/wish/{wid2}/approve', data={'csrf_token': csrf(o.get('/user').text)}).status_code == 404, 'foreign approve -> 404')
+
+# --- voting + auto dj
+fake.add_to_queue.reset_mock()
+settings(allow_voting=True)
+g.post(f'/party/{key}/request', data={'id': track(1)['id'], 'csrf_token': t})
+g.post(f'/party/{key}/request', data={'id': track(3)['id'], 'csrf_token': t})
+with app.app_context():
+    w1 = SongRequest.query.filter_by(track_id=track(1)['id'], status='pending').first().id
+    w3 = SongRequest.query.filter_by(track_id=track(3)['id'], status='pending').first().id
+g2 = app.test_client(); t2 = csrf(g2.get(f'/party/{key}').text)
+g2.post(f'/party/{key}/request', data={'id': track(3)['id'], 'csrf_token': t2})  # duplicate wish = vote
+with app.app_context(): ok(Vote.query.filter_by(request_id=w3).count() == 2, 'duplicate wish counts as vote')
+g2.post(f'/party/{key}/vote/{w3}', data={'csrf_token': t2})
+with app.app_context(): ok(Vote.query.filter_by(request_id=w3).count() == 1, 'second vote click removes vote')
+g2.post(f'/party/{key}/vote/{w3}', data={'csrf_token': t2})
+gp = g2.get(f'/party/{key}').text
+ok('vote voted' in gp, 'voted state shown')
+s = g2.get(f'/party/{key}/state.json').get_json()
+ok(s['wishes'][0]['name'] == 'Song 3' and s['wishes'][0]['votes'] == 2 and 'guest_id' not in str(s), 'state.json sorted by votes, no guest ids')
+with app.app_context():
+    auto_dj._last_handled_track.clear(); auto_dj.tick()
+    ok(db.session.get(SongRequest, w3).status == 'queued' and fake.add_to_queue.call_args[0][0].endswith(track(3)['id']), 'auto-DJ queues top voted near end')
+    auto_dj.tick()
+    ok(fake.add_to_queue.call_count == 1, 'auto-DJ only once per song')
+    fake.currently_playing.return_value = {'is_playing': True, 'progress_ms': 1000, 'item': track(4)}
+    auto_dj.tick()
+    ok(fake.add_to_queue.call_count == 1, 'auto-DJ waits until end of song')
+
+# --- screen
+sc = g.get(f'/party/{key}/screen')
+ok(sc.status_code == 200 and 'screen.js' in sc.text and 'data:image/svg+xml' in sc.text, 'screen renders with QR')
+ok(g.get('/party/ZZZZZZ/state.json').status_code == 404, 'unknown state.json -> 404')
+
+# --- key regenerate + delete
+host.post(f'/manage/{key}/key', data={'csrf_token': csrf(host.get(f'/manage/{key}').text)})
+with app.app_context(): newkey = Party.query.filter_by(name='Abifeier').first().party_key
+ok(newkey != key and g.get(f'/party/{key}').status_code == 302, 'regenerate key, old key dead')
+host.post(f'/manage/{newkey}/delete', data={'csrf_token': csrf(host.get(f'/manage/{newkey}').text)})
+with app.app_context():
+    ok(Party.query.filter_by(name='Abifeier').first() is None and SongRequest.query.count() == 0 and Vote.query.count() == 0, 'delete party cascades wishes and votes')
+
+# --- password change
+h = host.get('/user').text; t = csrf(h)
+r = host.post('/user/password', data={'pw-current_password':'wrong','pw-new_password':'newpassword1','pw-confirm_password':'newpassword1','pw-csrf_token':t})
+ok('Aktuelles Passwort ist falsch' in host.get('/user').text, 'password change needs current password')
+host.post('/user/password', data={'pw-current_password':'adminpass123','pw-new_password':'newpassword1','pw-confirm_password':'newpassword1','pw-csrf_token':t})
+with app.app_context(): ok(User.query.filter_by(username='admin').first().check_password('newpassword1'), 'password changed')
+
+# XSS in party name
+with app.app_context():
+    p = Party.query.first(); p.name = '<img src=x onerror=alert(1)>'; db.session.commit(); k = p.party_key
+ok('<img src=x' not in g.get(f'/party/{k}').text, 'party name escaped')
+print('\nFAILED:', fails if fails else 'none')
+
+sys.exit(1 if 'fails' in globals() and fails else 0)

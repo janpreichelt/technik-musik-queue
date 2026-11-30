@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% from "_macros.html" import now_playing, track_info, csrf %}
+
+{% block content %}
+
+    <a href="{{ url_for('user_view') }}" class="back">← Alle Partys</a>
+
+    <section class="card party_header">
+        <div>
+            <h1>{{ party.display_name }}</h1>
+            <p class="party_key">{{ party.party_key }}</p>
+            <p class="muted">{{ 'Wünsche sind offen' if party.active else 'Wünsche sind pausiert' }}</p>
+            <div class="button_row">
+                <a class="btn" href="{{ url_for('party_view', party_key=party.party_key) }}" target="_blank" rel="noopener">Gäste-Seite</a>
+                <a class="btn btn_secondary" href="{{ url_for('party_screen', party_key=party.party_key) }}" target="_blank" rel="noopener">Beamer-Ansicht</a>
+            </div>
+        </div>
+        {% set url = public_party_url(party) %}
+        <a href="{{ url }}" class="qr" title="{{ url }}"><img src="{{ qr_data_uri(url) }}" alt="QR-Code zur Party"></a>
+    </section>
+
+    {% if not state.connected %}
+        <div class="flash flash_error">Spotify ist nicht verbunden. <a href="{{ url_for('user_view') }}">Jetzt verbinden</a></div>
+    {% endif %}
+
+    {{ now_playing(state.current) }}
+
+    {% if party.uses_wishlist %}
+        <section class="card" id="wishes">
+            <h2>Offene Wünsche ({{ wishes|length }})</h2>
+            {% if party.uses_auto_dj %}
+                <p class="muted">Auto-DJ: Der Wunsch mit den meisten Stimmen wird kurz vor Ende des aktuellen Songs eingereiht. Du kannst trotzdem manuell freigeben.</p>
+            {% endif %}
+            {% if wishes %}
+                <ul class="list">
+                    {% for wish, votes in wishes %}
+                        <li class="item">
+                            {{ track_info(wish.as_track()) }}
+                            {% if party.config.allow_voting %}<span class="vote_count" title="Stimmen">▲ {{ votes }}</span>{% endif %}
+                            <form method="post" action="{{ url_for('party_wish_action', party_key=party.party_key, request_id=wish.id, action='approve') }}">
+                                {{ csrf() }}<button type="submit" class="icon_btn" title="Zur Warteschlange">✓</button>
+                            </form>
+                            <form method="post" action="{{ url_for('party_wish_action', party_key=party.party_key, request_id=wish.id, action='reject') }}">
+                                {{ csrf() }}<button type="submit" class="icon_btn icon_btn_danger" title="Ablehnen">✕</button>
+                            </form>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="muted">Keine offenen Wünsche.</p>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    <section class="card">
+        <h2>Einstellungen</h2>
+        <form method="post" action="{{ url_for('party_settings', party_key=party.party_key) }}" class="form">
+            {{ form.hidden_tag() }}
+            <label>{{ form.name.label.text }}
+                {{ form.name(maxlength=64, placeholder="Party " ~ party.party_key) }}</label>
+            <label class="checkbox">{{ form.active() }} {{ form.active.label.text }}</label>
+            <label>{{ form.enqueue_cooldown.label.text }}
+                {{ form.enqueue_cooldown(min=0, max=3600, inputmode="numeric") }}</label>
+            <label class="checkbox">{{ form.block_explicit() }} {{ form.block_explicit.label.text }}</label>
+            <label class="checkbox">{{ form.require_approval() }} {{ form.require_approval.label.text }}</label>
+            <label class="checkbox">{{ form.allow_voting() }} {{ form.allow_voting.label.text }}</label>
+            <p class="muted small">
+                Ohne Freigabe und Abstimmung landen Wünsche direkt in der Spotify-Warteschlange.
+                Mit Freigabe entscheidest du über jeden Wunsch, die Stimmen helfen dir dabei.
+                Mit Abstimmung ohne Freigabe reiht der Auto-DJ den beliebtesten Wunsch automatisch ein.
+            </p>
+            <button type="submit" class="btn">Speichern</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Als Nächstes</h2>
+        {% if state.queue %}
+            <ol class="list">
+                {% for track in state.queue[:10] %}
+                    <li class="item">{{ track_info(track) }}</li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <p class="muted">Die Warteschlange ist leer.</p>
+        {% endif %}
+    </section>
+
+    {% if recent %}
+        <section class="card">
+            <h2>Zuletzt bearbeitet</h2>
+            <ul class="list">
+                {% for wish in recent %}
+                    <li class="item{{ ' item_faded' if wish.status == 'rejected' }}">
+                        {{ track_info(wish.as_track()) }}
+                        <span class="muted small">{{ 'eingereiht' if wish.status == 'queued' else 'abgelehnt' }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </section>
+    {% endif %}
+
+    <section class="card">
+        <h2>Gefahrenzone</h2>
+        <div class="button_row">
+            <form method="post" action="{{ url_for('party_regenerate_key', party_key=party.party_key) }}">
+                {{ csrf() }}
+                <button type="submit" class="btn btn_secondary" data-confirm="Neuen Schlüssel erzeugen? Der alte Link und QR-Code funktionieren dann nicht mehr.">Neuer Schlüssel</button>
+            </form>
+            <form method="post" action="{{ url_for('party_delete', party_key=party.party_key) }}">
+                {{ csrf() }}
+                <button type="submit" class="btn btn_danger" data-confirm="Party „{{ party.display_name }}“ wirklich löschen?">Party löschen</button>
+            </form>
+        </div>
+    </section>
+
+{% endblock %}

@@ -11,3 +11,4 @@ venv
 compose.yml
 Dockerfile
 README.md
+tests
