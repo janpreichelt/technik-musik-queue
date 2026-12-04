@@ -9,3 +9,4 @@ venv/
 instance/
 *.db
 *.code-workspace
+.vscode
